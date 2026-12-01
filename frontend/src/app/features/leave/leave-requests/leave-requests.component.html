@@ -1,0 +1,150 @@
+<div>
+  <h1 class="text-2xl font-bold text-slate-900">Leave requests</h1>
+  <p class="mt-1 text-sm text-slate-500">
+    {{ auth.scope('LEAVE') === 'ALL' ? 'Leave across all departments.' : 'Leave in your department.' }}
+    @if (canApprove) {
+      You can decide requests of people ranked below you.
+    }
+  </p>
+</div>
+
+@if (canApprove) {
+  <div class="mt-6 flex gap-1 border-b border-slate-200">
+    <button type="button" class="-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition" [class.border-primary]="tab() === 'pending'" [class.text-primary]="tab() === 'pending'" [class.border-transparent]="tab() !== 'pending'" [class.text-slate-500]="tab() !== 'pending'" (click)="selectTab('pending')">
+      Awaiting my approval
+      @if (pendingCount()) {
+        <span class="ml-1 rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-800">{{ pendingCount() }}</span>
+      }
+    </button>
+    <button type="button" class="-mb-px border-b-2 px-4 py-2.5 text-sm font-semibold transition" [class.border-primary]="tab() === 'all'" [class.text-primary]="tab() === 'all'" [class.border-transparent]="tab() !== 'all'" [class.text-slate-500]="tab() !== 'all'" (click)="selectTab('all')">
+      All requests
+    </button>
+  </div>
+}
+
+@if (tab() === 'all') {
+  <div class="card mt-6 grid gap-3 p-4 sm:grid-cols-2" [class]="showDepartmentFilter ? 'lg:grid-cols-4' : 'lg:grid-cols-3'">
+    <div class="relative">
+      <svg class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.45 4.39l3.08 3.08a.75.75 0 1 1-1.06 1.06l-3.08-3.08A7 7 0 0 1 2 9Z" clip-rule="evenodd" /></svg>
+      <input type="search" class="form-input pl-9" placeholder="Search applicant" [(ngModel)]="search" (ngModelChange)="onSearch()" aria-label="Search applicant" />
+    </div>
+    <select class="form-input" [(ngModel)]="status" (ngModelChange)="applyFilters()" aria-label="Filter by status">
+      <option value="">Any status</option>
+      @for (s of statuses; track s) {
+        <option [value]="s">{{ statusLabels[s] }}</option>
+      }
+    </select>
+    <select class="form-input" [(ngModel)]="leaveTypeId" (ngModelChange)="applyFilters()" aria-label="Filter by leave type">
+      <option [ngValue]="null">All leave types</option>
+      @for (t of leaveTypes(); track t.id) {
+        <option [ngValue]="t.id">{{ t.name }}</option>
+      }
+    </select>
+    @if (showDepartmentFilter) {
+      <select class="form-input" [(ngModel)]="departmentId" (ngModelChange)="applyFilters()" aria-label="Filter by department">
+        <option [ngValue]="null">All departments</option>
+        @for (d of departments(); track d.id) {
+          <option [ngValue]="d.id">{{ d.name }}</option>
+        }
+      </select>
+    }
+  </div>
+}
+
+<div class="card overflow-hidden" [class.mt-4]="tab() === 'all'" [class.mt-6]="tab() === 'pending'">
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200 text-sm">
+      <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <tr>
+          <th class="px-4 py-3">Applicant</th>
+          <th class="px-4 py-3">Leave</th>
+          <th class="px-4 py-3">Dates</th>
+          <th class="px-4 py-3">Days</th>
+          <th class="px-4 py-3">Status</th>
+          <th class="px-4 py-3 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        @if (loading() && !page()) {
+          @for (i of [1, 2, 3, 4]; track i) {
+            <tr><td colspan="6" class="px-4 py-4"><div class="h-5 animate-pulse rounded bg-slate-100"></div></td></tr>
+          }
+        } @else {
+          @for (request of page()?.content ?? []; track request.id) {
+            <tr class="align-top transition hover:bg-slate-50/70">
+              <td class="px-4 py-3">
+                <p class="font-semibold text-slate-800">{{ request.applicant.fullName }}</p>
+                <p class="text-xs text-slate-500">{{ request.applicant.roleName }}{{ request.applicant.departmentName ? ' · ' + request.applicant.departmentName : '' }}</p>
+              </td>
+              <td class="px-4 py-3">
+                <p class="font-medium text-slate-800">{{ request.leaveTypeName }}</p>
+                <p class="max-w-xs text-xs text-slate-500">{{ request.reason }}</p>
+                @if (request.attachmentName) {
+                  <button type="button" class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-hover" (click)="openAttachment(request)">
+                    <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
+                    {{ request.attachmentName }}
+                  </button>
+                }
+              </td>
+              <td class="whitespace-nowrap px-4 py-3 text-slate-600">
+                {{ request.fromDate | date: 'd MMM y' }}
+                @if (request.toDate !== request.fromDate) {
+                  – {{ request.toDate | date: 'd MMM y' }}
+                }
+                @if (request.halfDay) {
+                  <span class="block text-xs text-slate-400">Half day</span>
+                }
+              </td>
+              <td class="px-4 py-3 font-medium text-slate-800">{{ request.days }}</td>
+              <td class="px-4 py-3">
+                <span [class]="statusBadges[request.status]">{{ statusLabels[request.status] }}</span>
+                @if (request.decidedByName) {
+                  <p class="mt-1 text-xs text-slate-500">by {{ request.decidedByName }}</p>
+                }
+                @if (request.decisionRemark) {
+                  <p class="mt-0.5 max-w-[12rem] text-xs italic text-slate-500">“{{ request.decisionRemark }}”</p>
+                }
+              </td>
+              <td class="px-4 py-3">
+                @if (request.canDecide) {
+                  <div class="flex justify-end gap-1">
+                    <button type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50" (click)="decide(request, 'approve')">Approve</button>
+                    <button type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50" (click)="decide(request, 'reject')">Reject</button>
+                  </div>
+                } @else {
+                  <p class="text-right text-xs text-slate-400">—</p>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="px-4 py-14 text-center">
+                @if (tab() === 'pending') {
+                  <p class="font-medium text-slate-700">Nothing waiting for you</p>
+                  <p class="mt-1 text-sm text-slate-500">New requests you can approve will show up here.</p>
+                } @else {
+                  <p class="font-medium text-slate-700">No leave requests found</p>
+                  <p class="mt-1 text-sm text-slate-500">Try different filters.</p>
+                }
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (page(); as p) {
+    <div class="flex items-center justify-between gap-4 border-t border-slate-100 px-4 py-3 text-sm text-slate-500">
+      <span>{{ rangeLabel() }}</span>
+      <div class="flex gap-2">
+        <button type="button" class="btn-secondary px-3 py-1.5" [disabled]="p.page === 0 || loading()" (click)="goToPage(p.page - 1)">Previous</button>
+        <button type="button" class="btn-secondary px-3 py-1.5" [disabled]="p.page + 1 >= p.totalPages || loading()" (click)="goToPage(p.page + 1)">Next</button>
+      </div>
+    </div>
+  }
+</div>
+
+@if (deciding(); as d) {
+  <app-leave-decision [request]="d.request" [decision]="d.decision" (saved)="onDecided()" (closed)="deciding.set(null)" />
+}

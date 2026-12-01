@@ -1,0 +1,88 @@
+<app-modal [title]="isEdit() ? 'Edit leave type' : 'Add leave type'" (closed)="closed.emit()">
+  @if (errorMessage()) {
+    <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ errorMessage() }}</div>
+  }
+
+  <form class="space-y-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="grid gap-4 sm:grid-cols-3">
+      <div class="sm:col-span-2">
+        <label class="form-label" for="name">Name</label>
+        <input id="name" class="form-input" [class.is-invalid]="invalid('name')" formControlName="name" placeholder="e.g. Casual leave" />
+        @if (invalid('name')) {
+          <p class="form-error">{{ error('name', 'Name is required.') }}</p>
+        }
+      </div>
+      <div>
+        <label class="form-label" for="code">Code</label>
+        <input id="code" class="form-input uppercase" [class.is-invalid]="invalid('code')" formControlName="code" placeholder="CL" />
+        @if (invalid('code')) {
+          <p class="form-error">{{ error('code', '2-20 letters or numbers.') }}</p>
+        }
+      </div>
+    </div>
+
+    <div>
+      <label class="form-label" for="description">Description <span class="font-normal text-slate-400">(optional)</span></label>
+      <textarea id="description" rows="2" class="form-input" [class.is-invalid]="invalid('description')" formControlName="description"></textarea>
+      @if (invalid('description')) {
+        <p class="form-error">{{ error('description', 'At most 500 characters.') }}</p>
+      }
+    </div>
+
+    <label class="flex items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm">
+      <input type="checkbox" class="mt-0.5 size-4 rounded border-slate-300 accent-primary" formControlName="paid" />
+      <span>
+        <span class="font-medium text-slate-800">Paid leave</span>
+        <span class="block text-xs text-slate-500">Paid leave is credited every month and taken from that balance. Unpaid leave needs no balance and will be deducted from salary once payroll is available.</span>
+      </span>
+    </label>
+
+    @if (!form.controls.paid.value) {
+      <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        Unpaid leave (like Loss of pay) is open to every role and needs no balance. People use it when their paid leave runs out.
+      </div>
+    } @else {
+    <div>
+      <p class="form-label">Days credited per month</p>
+      <p class="-mt-1 mb-2 text-xs text-slate-500">Each person's balance grows by this much every month from the month they joined, and resets in January. Roles left unticked cannot take this leave.</p>
+      <div class="divide-y divide-slate-100 rounded-xl border border-slate-200">
+        @for (row of rows; track row.roleId) {
+          <div class="flex items-center gap-3 px-3 py-2.5 text-sm">
+            <input type="checkbox" class="size-4 rounded border-slate-300 accent-primary" [id]="'role-' + row.roleId" [(ngModel)]="row.enabled" [ngModelOptions]="{ standalone: true }" />
+            <label class="flex-1 font-medium text-slate-800" [for]="'role-' + row.roleId">{{ row.roleName }}</label>
+            <input type="number" min="0.5" max="31" step="0.5" class="form-input w-24 py-1.5 text-right" [disabled]="!row.enabled" [(ngModel)]="row.days" [ngModelOptions]="{ standalone: true }" [attr.aria-label]="'Days per month for ' + row.roleName" />
+            <span class="w-20 text-xs text-slate-500">days / month</span>
+          </div>
+        } @empty {
+          <p class="px-3 py-4 text-sm text-slate-500">No roles available.</p>
+        }
+      </div>
+      @if (quotaError()) {
+        <p class="form-error">{{ quotaError() }}</p>
+      }
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class="form-label" for="carryForwardMax">Carry forward <span class="font-normal text-slate-400">(days)</span></label>
+        <input id="carryForwardMax" type="number" min="0" max="366" step="0.5" class="form-input" [class.is-invalid]="invalid('carryForwardMax')" formControlName="carryForwardMax" />
+        <p class="mt-1.5 text-xs text-slate-500">Most unused days moved into next year. 0 = balance resets every January.</p>
+      </div>
+      <label class="flex items-start gap-3 self-start rounded-xl border border-slate-200 p-3 text-sm sm:mt-7">
+        <input type="checkbox" class="mt-0.5 size-4 rounded border-slate-300 accent-primary" formControlName="useBeforeUnpaid" />
+        <span>
+          <span class="font-medium text-slate-800">Use before Loss of pay</span>
+          <span class="block text-xs text-slate-500">People must use up this balance before they can take unpaid leave.</span>
+        </span>
+      </label>
+    </div>
+    }
+
+    <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+      <button type="button" class="btn-secondary" (click)="closed.emit()">Cancel</button>
+      <button type="submit" class="btn-primary" [disabled]="submitting()">
+        {{ submitting() ? 'Saving…' : isEdit() ? 'Save changes' : 'Add leave type' }}
+      </button>
+    </div>
+  </form>
+</app-modal>

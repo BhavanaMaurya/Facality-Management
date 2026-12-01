@@ -1,0 +1,128 @@
+<div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Mark attendance</h1>
+    <p class="mt-1 text-sm text-slate-500">
+      Mark people ranked below you{{ pickDepartment ? '' : ' in your department' }}. Approved leave is filled in automatically.
+    </p>
+  </div>
+</div>
+
+<div class="card mt-6 grid gap-3 p-4 sm:grid-cols-2" [class.lg:grid-cols-4]="pickDepartment" [class.lg:grid-cols-3]="!pickDepartment">
+  <div>
+    <label class="form-label" for="date">Date</label>
+    <div class="flex gap-1">
+      <button type="button" class="btn-secondary px-2.5" (click)="shiftDate(-1)" aria-label="Previous day">‹</button>
+      <input id="date" type="date" class="form-input" [max]="today" [(ngModel)]="date" (ngModelChange)="load()" />
+      <button type="button" class="btn-secondary px-2.5" [disabled]="date >= today" (click)="shiftDate(1)" aria-label="Next day">›</button>
+    </div>
+  </div>
+  @if (pickDepartment) {
+    <div>
+      <label class="form-label" for="department">Department</label>
+      <select id="department" class="form-input" [(ngModel)]="departmentId" (ngModelChange)="load()">
+        @for (d of departments(); track d.id) {
+          <option [ngValue]="d.id">{{ d.name }}</option>
+        }
+      </select>
+    </div>
+  }
+  <div>
+    <label class="form-label" for="category">People</label>
+    <select id="category" class="form-input" [(ngModel)]="category" (ngModelChange)="load()">
+      <option value="STUDENT">Students</option>
+      <option value="STAFF">Staff</option>
+      <option value="">Everyone</option>
+    </select>
+  </div>
+  <div>
+    <label class="form-label" for="search">Find</label>
+    <input id="search" type="search" class="form-input" placeholder="Search by name" [ngModel]="search" (ngModelChange)="search = $event; searchTerm.set($event)" />
+  </div>
+</div>
+
+@if (loaded() && rows().length) {
+  <div class="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div class="flex flex-wrap gap-2 text-xs">
+      @for (s of statuses; track s) {
+        <span class="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 font-medium text-slate-700 ring-1 ring-slate-200">
+          <span class="size-2 rounded-full" [class]="fills[s]"></span>{{ labels[s] }} {{ counts()[s] }}
+        </span>
+      }
+      <span class="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 font-medium text-slate-500 ring-1 ring-slate-200">Not marked {{ counts().UNMARKED }}</span>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button type="button" class="btn-secondary px-3 py-2" (click)="markAll('PRESENT')">All present</button>
+      @if (counts().UNMARKED) {
+        <button type="button" class="btn-secondary px-3 py-2" (click)="markRest('ABSENT')">Rest absent</button>
+      }
+      <button type="button" class="btn-primary px-4 py-2" [disabled]="saving() || !changed().length" (click)="save()">
+        {{ saving() ? 'Saving…' : changed().length ? 'Save ' + changed().length + ' change' + (changed().length === 1 ? '' : 's') : 'Save' }}
+      </button>
+    </div>
+  </div>
+}
+
+<div class="card mt-4 overflow-hidden">
+  @if (loading() && !rows().length) {
+    <div class="space-y-3 p-4">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="h-12 animate-pulse rounded-lg bg-slate-100"></div>
+      }
+    </div>
+  } @else {
+    <ul class="divide-y divide-slate-100" [class.opacity-60]="loading()">
+      @for (row of visibleRows(); track row.entry.userId) {
+        <li class="flex flex-col gap-3 px-4 py-3 md:flex-row md:items-center">
+          <div class="min-w-0 md:w-64">
+            <p class="truncate font-semibold text-slate-800">{{ row.entry.fullName }}</p>
+            <p class="text-xs text-slate-500">
+              {{ row.entry.roleName }}
+              @if (row.entry.checkIn) {
+                · in {{ row.entry.checkIn | date: 'h:mm a' }}{{ row.entry.checkOut ? ', out ' + (row.entry.checkOut | date: 'h:mm a') : '' }}
+              } @else if (row.entry.markedByName && row.entry.status) {
+                · marked by {{ row.entry.markedByName }}
+              }
+            </p>
+          </div>
+
+          @if (row.entry.lockedByLeave) {
+            <div class="flex flex-1 items-center gap-2">
+              <span class="badge bg-sky-50 text-sky-700">On leave · {{ row.entry.leaveTypeName }}</span>
+              <span class="text-xs text-slate-400">Approved leave</span>
+            </div>
+          } @else {
+            <div class="flex flex-1 flex-wrap items-center gap-2">
+              <div class="inline-flex overflow-hidden rounded-lg ring-1 ring-slate-200" role="radiogroup" [attr.aria-label]="'Status for ' + row.entry.fullName">
+                @for (s of statuses; track s) {
+                  <button
+                    type="button"
+                    role="radio"
+                    [attr.aria-checked]="row.status === s"
+                    class="px-3 py-1.5 text-xs font-semibold transition"
+                    [class]="row.status === s ? fills[s] : 'bg-white text-slate-600 hover:bg-slate-50'"
+                    (click)="setStatus(row, s)"
+                  >
+                    {{ labels[s] }}
+                  </button>
+                }
+              </div>
+              @if (row.entry.halfDayLeave) {
+                <span class="badge bg-sky-50 text-sky-700">Half day leave</span>
+              }
+              <input type="text" maxlength="255" class="form-input min-w-0 basis-full py-1.5 sm:basis-auto sm:flex-1 md:max-w-56" placeholder="Remark (optional)" [(ngModel)]="row.remark" (ngModelChange)="touch()" [attr.aria-label]="'Remark for ' + row.entry.fullName" />
+            </div>
+          }
+        </li>
+      } @empty {
+        <li class="px-4 py-14 text-center">
+          @if (pickDepartment && !departments().length) {
+            <p class="font-medium text-slate-700">No active departments</p>
+          } @else {
+            <p class="font-medium text-slate-700">Nobody to mark</p>
+            <p class="mt-1 text-sm text-slate-500">There is nobody here ranked below you{{ search ? ' matching your search' : '' }}.</p>
+          }
+        </li>
+      }
+    </ul>
+  }
+</div>

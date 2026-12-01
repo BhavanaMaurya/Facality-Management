@@ -1,0 +1,56 @@
+<app-modal [title]="isReject() ? 'Reject leave' : 'Approve leave'" (closed)="closed.emit()">
+  @if (errorMessage()) {
+    <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ errorMessage() }}</div>
+  }
+
+  @let r = request();
+  <dl class="space-y-2 rounded-xl bg-background p-4 text-sm">
+    <div class="flex justify-between gap-4"><dt class="text-slate-500">Applicant</dt><dd class="text-right font-medium">{{ r.applicant.fullName }} <span class="font-normal text-slate-500">· {{ r.applicant.roleName }}</span></dd></div>
+    <div class="flex justify-between gap-4"><dt class="text-slate-500">Leave</dt><dd class="font-medium">{{ r.leaveTypeName }}</dd></div>
+    <div class="flex justify-between gap-4">
+      <dt class="text-slate-500">Dates</dt>
+      <dd class="text-right font-medium">
+        {{ r.fromDate | date: 'd MMM y' }}{{ r.toDate !== r.fromDate ? ' – ' + (r.toDate | date: 'd MMM y') : '' }}
+        <span class="font-normal text-slate-500">· {{ r.days }} day(s)</span>
+      </dd>
+    </div>
+    @if (balance(); as b) {
+      <div class="flex justify-between gap-4">
+        <dt class="text-slate-500">Balance</dt>
+        <dd class="text-right font-medium">
+          @if (b.unlimited) {
+            Unpaid · {{ b.used }} day(s) taken this year
+          } @else {
+            {{ b.credited + b.carriedForward - b.used }} unused today
+            <span class="block text-xs font-normal text-slate-500">
+              {{ b.credited }} credited{{ b.carriedForward ? ' + ' + b.carriedForward + ' carried' : '' }} − {{ b.used }} used · {{ b.pending }} pending incl. this request · +{{ b.perMonth }} each month
+            </span>
+          }
+        </dd>
+      </div>
+    }
+    <div class="gap-4"><dt class="text-slate-500">Reason</dt><dd class="mt-0.5 text-slate-800">{{ r.reason }}</dd></div>
+  </dl>
+
+  <form class="mt-4 space-y-4" (ngSubmit)="submit()" novalidate>
+    <div>
+      <label class="form-label" for="remark">
+        Remark
+        @if (!isReject()) {
+          <span class="font-normal text-slate-400">(optional)</span>
+        }
+      </label>
+      <textarea id="remark" name="remark" rows="3" maxlength="500" class="form-input" [class.is-invalid]="isReject() && touched() && !remark.trim()" [(ngModel)]="remark" [placeholder]="isReject() ? 'Tell the applicant why' : 'Add a note for the applicant'"></textarea>
+      @if (isReject() && touched() && !remark.trim()) {
+        <p class="form-error">Please give a reason for rejecting.</p>
+      }
+    </div>
+
+    <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <button type="button" class="btn-secondary" (click)="closed.emit()">Cancel</button>
+      <button type="submit" [class]="isReject() ? 'btn-danger' : 'btn-primary'" [disabled]="submitting()">
+        {{ submitting() ? 'Saving…' : isReject() ? 'Reject' : 'Approve' }}
+      </button>
+    </div>
+  </form>
+</app-modal>

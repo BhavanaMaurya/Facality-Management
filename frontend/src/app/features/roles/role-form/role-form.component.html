@@ -1,0 +1,81 @@
+<app-modal
+  [title]="isEdit() ? 'Edit role' : 'Add role'"
+  [subtitle]="isEdit() ? 'Changes apply to everyone with this role on their next action.' : 'You will choose its permissions next.'"
+  (closed)="closed.emit()"
+>
+  @if (errorMessage()) {
+    <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ errorMessage() }}</div>
+  }
+
+  <form class="space-y-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="grid gap-4 sm:grid-cols-3">
+      <div class="sm:col-span-2">
+        <label class="form-label" for="name">Name</label>
+        <input id="name" class="form-input" [class.is-invalid]="invalid('name')" formControlName="name" placeholder="e.g. Lab Assistant" />
+        @if (invalid('name')) {
+          <p class="form-error">{{ error('name', 'Name is required.') }}</p>
+        }
+      </div>
+      <div>
+        <label class="form-label" for="code">Code</label>
+        <input id="code" class="form-input uppercase" [class.is-invalid]="invalid('code')" formControlName="code" placeholder="LAB_ASSISTANT" />
+        @if (invalid('code')) {
+          <p class="form-error">{{ error('code', 'Letters, numbers or _, starting with a letter.') }}</p>
+        }
+      </div>
+    </div>
+
+    <div>
+      <label class="form-label" for="description">Description <span class="font-normal text-slate-400">(optional)</span></label>
+      <textarea id="description" rows="2" class="form-input" [class.is-invalid]="invalid('description')" formControlName="description"></textarea>
+      @if (invalid('description')) {
+        <p class="form-error">{{ error('description', 'At most 500 characters.') }}</p>
+      }
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class="form-label" for="level">Level</label>
+        <input id="level" type="number" [min]="minLevel" max="99" class="form-input" [class.is-invalid]="invalid('level')" formControlName="level" />
+        @if (invalid('level')) {
+          <p class="form-error">{{ error('level', 'Between ' + minLevel + ' and 99.') }}</p>
+        } @else {
+          <p class="mt-1.5 text-xs text-slate-500">1 is the highest (Admin). Users can only manage roles with a larger number than their own.</p>
+        }
+      </div>
+      <div>
+        <label class="form-label" for="category">Category</label>
+        <select id="category" class="form-input" [class.is-invalid]="invalid('category')" formControlName="category">
+          @for (c of categories; track c) {
+            <option [ngValue]="c">{{ categoryLabels[c] }}</option>
+          }
+        </select>
+        <p class="mt-1.5 text-xs text-slate-500">Used for staff and student counts.</p>
+      </div>
+    </div>
+
+    <div class="space-y-3 rounded-xl bg-background p-4">
+      <label class="flex items-start gap-3 text-sm">
+        <input type="checkbox" class="mt-0.5 size-4 rounded border-slate-300 accent-primary" formControlName="requiresDepartment" />
+        <span>
+          <span class="font-medium text-slate-800">Requires department</span>
+          <span class="block text-xs text-slate-500">Users with this role must belong to a department.</span>
+        </span>
+      </label>
+      <label class="flex items-start gap-3 text-sm" [class.opacity-50]="!form.controls.requiresDepartment.value">
+        <input type="checkbox" class="mt-0.5 size-4 rounded border-slate-300 accent-primary" formControlName="onePerDepartment" />
+        <span>
+          <span class="font-medium text-slate-800">One per department</span>
+          <span class="block text-xs text-slate-500">At most one active user with this role in each department, like the HOD.</span>
+        </span>
+      </label>
+    </div>
+
+    <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+      <button type="button" class="btn-secondary" (click)="closed.emit()">Cancel</button>
+      <button type="submit" class="btn-primary" [disabled]="submitting()">
+        {{ submitting() ? 'Saving…' : isEdit() ? 'Save changes' : 'Add role' }}
+      </button>
+    </div>
+  </form>
+</app-modal>

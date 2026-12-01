@@ -1,0 +1,82 @@
+<app-modal
+  size="lg"
+  [title]="(readonly() ? '' : 'Permissions · ') + role().name"
+  [subtitle]="
+    role().system
+      ? 'Locked system role: it always holds every permission.'
+      : readonly()
+        ? 'You can view these permissions but not change them.'
+        : 'Choose an access level per module, then what the role can do there.'
+  "
+  (closed)="closed.emit()"
+>
+  @if (errorMessage()) {
+    <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ errorMessage() }}</div>
+  }
+
+  <div class="space-y-3">
+    @for (module of catalogue(); track module.module) {
+      <section class="rounded-xl border border-slate-200 p-4" [class.bg-background]="scopeOf(module) === 'NONE'">
+        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex items-center gap-2">
+            <h3 class="font-semibold text-slate-800">{{ module.label }}</h3>
+            @if (!module.available) {
+              <span class="badge bg-slate-100 text-slate-500">Coming soon</span>
+            }
+          </div>
+          <div class="inline-flex w-full rounded-lg border border-slate-200 bg-white p-0.5 sm:w-auto" role="radiogroup" [attr.aria-label]="module.label + ' access level'">
+            @for (choice of scopeOptions(module); track choice) {
+              <button
+                type="button"
+                role="radio"
+                class="flex-1 rounded-md px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 sm:flex-none"
+                [class.bg-primary]="scopeOf(module) === choice"
+                [class.text-white]="scopeOf(module) === choice"
+                [class.text-slate-600]="scopeOf(module) !== choice"
+                [attr.aria-checked]="scopeOf(module) === choice"
+                [disabled]="scopeOf(module) !== choice && !canChoose(module, choice)"
+                (click)="chooseScope(module, choice)"
+              >
+                {{ scopeLabels[choice] }}
+              </button>
+            }
+          </div>
+        </div>
+
+        @if (module.actions.length) {
+          <div class="mt-3 grid gap-2 sm:grid-cols-2">
+            @for (action of module.actions; track action.code) {
+              <label class="flex items-start gap-2.5 rounded-lg px-2 py-1.5 text-sm" [class.opacity-50]="actionDisabled(module, action)">
+                <input
+                  type="checkbox"
+                  class="mt-0.5 size-4 rounded border-slate-300 accent-primary"
+                  [checked]="selected().has(action.code)"
+                  [disabled]="actionDisabled(module, action)"
+                  (change)="toggleAction(action.code)"
+                />
+                <span>
+                  <span class="text-slate-800">{{ action.description }}</span>
+                  <span class="block text-[11px] text-slate-400">{{ action.code }}{{ actionHint(module, action) ? ' · ' + actionHint(module, action) : '' }}</span>
+                </span>
+              </label>
+            }
+          </div>
+        }
+      </section>
+    } @empty {
+      <p class="py-8 text-center text-sm text-slate-500">Loading permissions…</p>
+    }
+  </div>
+
+  <div class="mt-5 flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+    <p class="text-xs text-slate-500">{{ role().userCount }} user{{ role().userCount === 1 ? '' : 's' }} with this role.</p>
+    <div class="flex flex-col-reverse gap-2 sm:flex-row">
+      <button type="button" class="btn-secondary" (click)="closed.emit()">{{ readonly() ? 'Close' : 'Cancel' }}</button>
+      @if (!readonly()) {
+        <button type="button" class="btn-primary" [disabled]="!dirty() || submitting()" (click)="save()">
+          {{ submitting() ? 'Saving…' : 'Save permissions' }}
+        </button>
+      }
+    </div>
+  </div>
+</app-modal>

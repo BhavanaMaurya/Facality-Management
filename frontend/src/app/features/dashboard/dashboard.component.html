@@ -1,0 +1,121 @@
+@if (auth.user(); as user) {
+  <section class="relative overflow-hidden rounded-2xl bg-primary px-6 py-8 text-white sm:px-8">
+    <div class="absolute -right-16 -top-16 size-56 rounded-full bg-white/10"></div>
+    <div class="relative">
+      <p class="text-sm font-medium text-teal-100">Welcome back</p>
+      <h1 class="mt-1 text-2xl font-bold sm:text-3xl">{{ user.fullName }}</h1>
+      <p class="mt-2 text-teal-50/90">
+        Signed in as <span class="font-semibold">{{ user.role.name }}</span>{{ user.departmentName ? ' · ' + user.departmentName : '' }}
+      </p>
+    </div>
+  </section>
+
+  @if (auth.scope('ATTENDANCE')) {
+    <div class="mt-6 space-y-4 empty:hidden">
+      <app-check-in-card />
+      <app-attendance-today-card />
+    </div>
+  }
+
+  @if (auth.scope('TASK')) {
+    <div class="mt-6">
+      <app-task-stats-card />
+    </div>
+  }
+
+  @if (loading()) {
+    <div class="mt-6 grid gap-4 sm:grid-cols-3">
+      @for (i of [1, 2, 3]; track i) {
+        <div class="card h-28 animate-pulse bg-slate-100"></div>
+      }
+    </div>
+  } @else if (stats().length) {
+    <div class="mt-6 grid gap-4 sm:grid-cols-3">
+      @for (stat of stats(); track stat.label) {
+        <div class="card p-5">
+          <p class="text-sm font-medium text-slate-500">{{ stat.label }}</p>
+          <p class="mt-2 text-3xl font-bold text-slate-900">{{ stat.value }}</p>
+          <p class="mt-1 text-xs text-primary">{{ stat.hint }}</p>
+        </div>
+      }
+    </div>
+  }
+
+  <div class="mt-6 grid gap-6 lg:grid-cols-3">
+    <section class="card p-6 lg:col-span-2">
+      <h2 class="text-base font-semibold text-slate-900">Quick actions</h2>
+      <div class="mt-4 grid gap-3 sm:grid-cols-2">
+        @if (canBrowseUsers) {
+          <a routerLink="/users" class="group rounded-xl border border-slate-200 p-4 transition hover:border-primary hover:bg-accent/40">
+            <p class="font-semibold text-slate-800 group-hover:text-primary-dark">Manage users</p>
+            <p class="mt-1 text-sm text-slate-500">
+              {{ auth.can('USER_CREATE') ? 'Add, edit, activate or reset passwords' : 'View people in your department' }}
+            </p>
+          </a>
+        }
+        @if (auth.scope('DEPARTMENT')) {
+          <a routerLink="/departments" class="group rounded-xl border border-slate-200 p-4 transition hover:border-primary hover:bg-accent/40">
+            <p class="font-semibold text-slate-800 group-hover:text-primary-dark">Departments</p>
+            <p class="mt-1 text-sm text-slate-500">{{ auth.can('DEPARTMENT_MANAGE') ? 'Create and manage departments' : 'View your department' }}</p>
+          </a>
+        }
+        @if (auth.scope('TASK')) {
+          <a routerLink="/tasks" class="group rounded-xl border border-slate-200 p-4 transition hover:border-primary hover:bg-accent/40">
+            <p class="font-semibold text-slate-800 group-hover:text-primary-dark">Tasks</p>
+            <p class="mt-1 text-sm text-slate-500">{{ auth.can('TASK_ASSIGN') && auth.scope('TASK') !== 'SELF' ? 'Assign work and review submissions' : 'See and submit work assigned to you' }}</p>
+          </a>
+        }
+        @if (auth.scope('LEAVE')) {
+          <a routerLink="/leave" class="group rounded-xl border border-slate-200 p-4 transition hover:border-primary hover:bg-accent/40">
+            <p class="font-semibold text-slate-800 group-hover:text-primary-dark">My leave</p>
+            <p class="mt-1 text-sm text-slate-500">{{ auth.can('LEAVE_APPLY') ? 'Apply for leave and check your balance' : 'See your leave' }}</p>
+          </a>
+        }
+        @if (auth.can('LEAVE_APPROVE') && (auth.scope('LEAVE') === 'ALL' || auth.scope('LEAVE') === 'DEPARTMENT')) {
+          <a routerLink="/leave/requests" class="group rounded-xl border border-slate-200 p-4 transition hover:border-primary hover:bg-accent/40">
+            <p class="font-semibold text-slate-800 group-hover:text-primary-dark">Leave approvals</p>
+            <p class="mt-1 text-sm text-slate-500">Approve or reject leave of people below you</p>
+          </a>
+        }
+        @if (auth.can('ATTENDANCE_MARK') && (auth.scope('ATTENDANCE') === 'ALL' || auth.scope('ATTENDANCE') === 'DEPARTMENT')) {
+          <a routerLink="/attendance/mark" class="group rounded-xl border border-slate-200 p-4 transition hover:border-primary hover:bg-accent/40">
+            <p class="font-semibold text-slate-800 group-hover:text-primary-dark">Mark attendance</p>
+            <p class="mt-1 text-sm text-slate-500">Mark today's attendance for people below you</p>
+          </a>
+        }
+        @if (auth.can('ATTENDANCE_REPORT')) {
+          <a routerLink="/attendance/reports" class="group rounded-xl border border-slate-200 p-4 transition hover:border-primary hover:bg-accent/40">
+            <p class="font-semibold text-slate-800 group-hover:text-primary-dark">Attendance reports</p>
+            <p class="mt-1 text-sm text-slate-500">Percentages, monthly grids and absentees; export to CSV, Excel or PDF</p>
+          </a>
+        } @else if (auth.scope('ATTENDANCE')) {
+          <a routerLink="/attendance" class="group rounded-xl border border-slate-200 p-4 transition hover:border-primary hover:bg-accent/40">
+            <p class="font-semibold text-slate-800 group-hover:text-primary-dark">My attendance</p>
+            <p class="mt-1 text-sm text-slate-500">See your attendance by day</p>
+          </a>
+        }
+        @if (auth.can('ROLE_ALL')) {
+          <a routerLink="/roles" class="group rounded-xl border border-slate-200 p-4 transition hover:border-primary hover:bg-accent/40">
+            <p class="font-semibold text-slate-800 group-hover:text-primary-dark">Roles &amp; permissions</p>
+            <p class="mt-1 text-sm text-slate-500">{{ auth.can('ROLE_MANAGE') ? 'Create roles and choose what each can do' : 'See roles and their permissions' }}</p>
+          </a>
+        }
+        <a routerLink="/change-password" class="group rounded-xl border border-slate-200 p-4 transition hover:border-primary hover:bg-accent/40">
+          <p class="font-semibold text-slate-800 group-hover:text-primary-dark">Change password</p>
+          <p class="mt-1 text-sm text-slate-500">Keep your account secure</p>
+        </a>
+      </div>
+    </section>
+
+    <section class="card p-6">
+      <h2 class="text-base font-semibold text-slate-900">Your profile</h2>
+      <dl class="mt-4 space-y-3 text-sm">
+        <div class="flex justify-between gap-4"><dt class="text-slate-500">Mobile</dt><dd class="font-medium">{{ user.mobile }}</dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-slate-500">Email</dt><dd class="truncate font-medium">{{ user.email ?? '—' }}</dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-slate-500">Role</dt><dd><span class="badge bg-accent text-primary-dark">{{ user.role.name }}</span></dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-slate-500">Joined</dt><dd class="font-medium">{{ user.joiningDate ? (user.joiningDate | date: 'd MMM y') : '—' }}</dd></div>
+        <div class="flex justify-between gap-4"><dt class="text-slate-500">Department</dt><dd class="font-medium">{{ user.departmentName ?? 'All departments' }}</dd></div>
+      </dl>
+    </section>
+  </div>
+}

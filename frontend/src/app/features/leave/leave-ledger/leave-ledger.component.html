@@ -1,0 +1,93 @@
+<section class="card mt-6 overflow-hidden">
+  <div class="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <div>
+      <h2 class="text-base font-semibold text-slate-900">Month-wise balance</h2>
+      <p class="text-xs text-slate-500">Credited at the start of each month; leave counts in the month it falls in.</p>
+    </div>
+    <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="Leave type">
+      @for (b of balances(); track b.leaveTypeId) {
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="selectedId() === b.leaveTypeId"
+          class="rounded-full px-3 py-1 text-xs font-semibold transition"
+          [class]="selectedId() === b.leaveTypeId ? 'bg-primary text-white' : 'bg-slate-100 text-slate-700 hover:bg-accent'"
+          (click)="selectedId.set(b.leaveTypeId)"
+        >
+          {{ b.leaveTypeCode }}
+        </button>
+      }
+    </div>
+  </div>
+
+  @if (ledger(); as l) {
+    <div class="overflow-x-auto" [class.opacity-60]="loading()">
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <tr>
+            <th class="px-4 py-2.5 text-left">{{ l.leaveTypeName }} · {{ l.year }}</th>
+            @if (l.paid) {
+              <th class="px-3 py-2.5 text-right">Credited</th>
+            }
+            <th class="px-3 py-2.5 text-right">Taken</th>
+            <th class="px-3 py-2.5 text-right">Pending</th>
+            @if (l.paid) {
+              <th class="px-4 py-2.5 text-right">Balance</th>
+            }
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          @if (l.paid && l.carriedForward > 0) {
+            <tr class="bg-teal-50/50">
+              <td class="px-4 py-2 text-slate-600">Carried from {{ l.year - 1 }}</td>
+              <td class="px-3 py-2 text-right font-medium text-slate-700">+{{ l.carriedForward | number: '1.0-1' }}</td>
+              <td class="px-3 py-2"></td>
+              <td class="px-3 py-2"></td>
+              <td class="px-4 py-2 text-right font-semibold">{{ l.carriedForward | number: '1.0-1' }}</td>
+            </tr>
+          }
+          @for (m of l.months; track m.month) {
+            <tr [class.bg-accent]="m.month === currentMonth()" [class.text-slate-400]="isFuture(m.month)">
+              <td class="px-4 py-2 font-medium" [class.text-slate-800]="!isFuture(m.month)">
+                {{ monthNames[m.month - 1] }}
+                @if (m.month === currentMonth()) {
+                  <span class="ml-1 text-[10px] font-semibold uppercase text-primary">Now</span>
+                }
+              </td>
+              @if (l.paid) {
+                <td class="px-3 py-2 text-right">{{ m.credited ? '+' + (m.credited | number: '1.0-1') : '—' }}</td>
+              }
+              <td class="px-3 py-2 text-right" [class.text-red-600]="m.taken && !l.paid">{{ m.taken ? '−' + (m.taken | number: '1.0-1') : '—' }}</td>
+              <td class="px-3 py-2 text-right" [class.text-amber-700]="m.pending">{{ m.pending ? '−' + (m.pending | number: '1.0-1') : '—' }}</td>
+              @if (l.paid) {
+                <td class="px-4 py-2 text-right font-semibold" [class.text-red-600]="(m.balance ?? 0) < 0">{{ m.balance | number: '1.0-1' }}</td>
+              }
+            </tr>
+          }
+        </tbody>
+        <tfoot class="bg-slate-50 text-sm font-semibold text-slate-700">
+          <tr>
+            <td class="px-4 py-2.5">Year</td>
+            @if (l.paid) {
+              <td class="px-3 py-2.5 text-right">{{ totals().credited | number: '1.0-1' }}</td>
+            }
+            <td class="px-3 py-2.5 text-right">{{ totals().taken | number: '1.0-1' }}</td>
+            <td class="px-3 py-2.5 text-right">{{ totals().pending | number: '1.0-1' }}</td>
+            @if (l.paid) {
+              <td class="px-4 py-2.5 text-right">{{ l.months[11].balance | number: '1.0-1' }}</td>
+            }
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+    @if (!l.paid) {
+      <p class="border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500">Unpaid leave needs no balance; the days taken are deducted from salary.</p>
+    }
+  } @else if (loading()) {
+    <div class="space-y-2 p-4">
+      @for (i of [1, 2, 3, 4]; track i) {
+        <div class="h-6 animate-pulse rounded bg-slate-100"></div>
+      }
+    </div>
+  }
+</section>

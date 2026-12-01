@@ -1,0 +1,223 @@
+<div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Attendance reports</h1>
+    <p class="mt-1 text-sm text-slate-500">
+      {{ auth.scope('ATTENDANCE') === 'ALL' ? 'Attendance across all departments.' : auth.scope('ATTENDANCE') === 'DEPARTMENT' ? 'Attendance in your department.' : 'Your attendance.' }}
+      Percentage = present and late days out of present, late and absent days; leave is not counted against anyone.
+    </p>
+  </div>
+  <div class="flex gap-2">
+    @for (f of ['CSV', 'XLSX', 'PDF']; track f) {
+      <button type="button" class="btn-secondary px-3 py-2" [disabled]="exporting() !== null" (click)="export($any(f))">
+        <svg class="size-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10.75 2.75a.75.75 0 0 0-1.5 0v8.614L6.295 8.235a.75.75 0 1 0-1.09 1.03l4.25 4.5a.75.75 0 0 0 1.09 0l4.25-4.5a.75.75 0 0 0-1.09-1.03l-2.955 3.129V2.75Z" /><path d="M3.5 12.75a.75.75 0 0 0-1.5 0v2.5A2.75 2.75 0 0 0 4.75 18h10.5A2.75 2.75 0 0 0 18 15.25v-2.5a.75.75 0 0 0-1.5 0v2.5c0 .69-.56 1.25-1.25 1.25H4.75c-.69 0-1.25-.56-1.25-1.25v-2.5Z" /></svg>
+        {{ exporting() === f ? 'Preparing…' : f === 'XLSX' ? 'Excel' : f }}
+      </button>
+    }
+  </div>
+</div>
+
+<div class="mt-6 flex gap-1 overflow-x-auto border-b border-slate-200">
+  @for (t of [{ id: 'summary', label: 'Summary' }, { id: 'monthly', label: 'Monthly' }, { id: 'absentees', label: 'Absentees' }]; track t.id) {
+    <button type="button" class="-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-semibold transition" [class.border-primary]="tab() === t.id" [class.text-primary]="tab() === t.id" [class.border-transparent]="tab() !== t.id" [class.text-slate-500]="tab() !== t.id" (click)="selectTab($any(t.id))">
+      {{ t.label }}
+    </button>
+  }
+</div>
+
+<div class="card mt-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+  @if (tab() === 'monthly') {
+    <div>
+      <label class="form-label" for="month">Month</label>
+      <input id="month" type="month" class="form-input" [max]="thisMonth" [(ngModel)]="month" (ngModelChange)="applyFilters()" />
+    </div>
+  } @else {
+    <div>
+      <label class="form-label" for="from">From</label>
+      <input id="from" type="date" class="form-input" [max]="to" [(ngModel)]="from" (ngModelChange)="applyFilters()" />
+    </div>
+    <div>
+      <label class="form-label" for="to">To</label>
+      <input id="to" type="date" class="form-input" [min]="from" [(ngModel)]="to" (ngModelChange)="applyFilters()" />
+    </div>
+  }
+  @if (showDepartmentFilter) {
+    <div>
+      <label class="form-label" for="department">Department</label>
+      <select id="department" class="form-input" [(ngModel)]="departmentId" (ngModelChange)="applyFilters()">
+        <option [ngValue]="null">All departments</option>
+        @for (d of departments(); track d.id) {
+          <option [ngValue]="d.id">{{ d.name }}</option>
+        }
+      </select>
+    </div>
+  }
+  @if (showRoleFilter) {
+    <div>
+      <label class="form-label" for="role">Role</label>
+      <select id="role" class="form-input" [(ngModel)]="roleId" (ngModelChange)="applyFilters()">
+        <option [ngValue]="null">All roles</option>
+        @for (r of roles(); track r.id) {
+          <option [ngValue]="r.id">{{ r.name }}</option>
+        }
+      </select>
+    </div>
+  } @else {
+    <div>
+      <label class="form-label" for="category">People</label>
+      <select id="category" class="form-input" [(ngModel)]="category" (ngModelChange)="applyFilters()">
+        <option value="">Everyone</option>
+        <option value="STUDENT">Students</option>
+        <option value="STAFF">Staff</option>
+      </select>
+    </div>
+  }
+  <div>
+    <label class="form-label" for="search">Name</label>
+    <input id="search" type="search" class="form-input" placeholder="Search by name" [(ngModel)]="search" (ngModelChange)="onSearch()" />
+  </div>
+  @if (tab() !== 'monthly') {
+    <div class="flex flex-wrap items-end gap-2 sm:col-span-2 lg:col-span-4">
+      <span class="text-xs font-medium text-slate-500">Quick range:</span>
+      <button type="button" class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-accent" (click)="preset('week')">Last 7 days</button>
+      <button type="button" class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-accent" (click)="preset('month')">This month</button>
+      <button type="button" class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-accent" (click)="preset('last30')">Last 30 days</button>
+    </div>
+  }
+</div>
+
+@if (tab() === 'summary' && summary(); as report) {
+  <div class="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+    <div class="card p-4">
+      <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Overall</p>
+      <p class="mt-1 text-2xl font-bold text-slate-900">{{ report.totals.percentage != null ? report.totals.percentage + '%' : '—' }}</p>
+    </div>
+    <div class="card p-4"><p class="text-xs font-medium uppercase tracking-wide text-slate-500">Present</p><p class="mt-1 text-2xl font-bold text-emerald-700">{{ report.totals.present }}</p></div>
+    <div class="card p-4"><p class="text-xs font-medium uppercase tracking-wide text-slate-500">Late</p><p class="mt-1 text-2xl font-bold text-amber-700">{{ report.totals.late }}</p></div>
+    <div class="card p-4"><p class="text-xs font-medium uppercase tracking-wide text-slate-500">Absent</p><p class="mt-1 text-2xl font-bold text-red-700">{{ report.totals.absent }}</p></div>
+    <div class="card p-4"><p class="text-xs font-medium uppercase tracking-wide text-slate-500">On leave</p><p class="mt-1 text-2xl font-bold text-sky-700">{{ report.totals.onLeave }}</p></div>
+  </div>
+}
+
+<div class="card mt-4 overflow-hidden" [class.opacity-60]="loading()">
+  <div class="overflow-x-auto">
+    @switch (tab()) {
+      @case ('summary') {
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <tr>
+              <th class="px-4 py-3">Name</th>
+              <th class="px-3 py-3 text-right">Present</th>
+              <th class="px-3 py-3 text-right">Late</th>
+              <th class="px-3 py-3 text-right">Absent</th>
+              <th class="px-3 py-3 text-right">On leave</th>
+              <th class="w-48 px-4 py-3">Attendance</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @for (row of summary()?.rows?.content ?? []; track row.user.id) {
+              <tr class="hover:bg-slate-50/70">
+                <td class="px-4 py-3">
+                  <a class="font-semibold text-slate-800 hover:text-primary" routerLink="/attendance" [queryParams]="{ userId: row.user.id, month: to.slice(0, 7) }">{{ row.user.fullName }}</a>
+                  <p class="text-xs text-slate-500">{{ row.user.roleName }}{{ row.user.departmentName ? ' · ' + row.user.departmentName : '' }}</p>
+                </td>
+                <td class="px-3 py-3 text-right font-medium">{{ row.counts.present }}</td>
+                <td class="px-3 py-3 text-right">{{ row.counts.late }}</td>
+                <td class="px-3 py-3 text-right" [class.text-red-600]="row.counts.absent">{{ row.counts.absent }}</td>
+                <td class="px-3 py-3 text-right">{{ row.counts.onLeave }}</td>
+                <td class="px-4 py-3">
+                  <div class="flex items-center gap-2">
+                    <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                      <div class="h-full rounded-full" [class]="barColour(row.counts.percentage)" [style.width.%]="bar(row.counts.percentage)"></div>
+                    </div>
+                    <span class="w-12 text-right text-xs font-semibold text-slate-700">{{ row.counts.percentage != null ? row.counts.percentage + '%' : '—' }}</span>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="6" class="px-4 py-14 text-center text-slate-500">{{ loading() ? 'Loading…' : 'Nobody matches these filters.' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      }
+      @case ('monthly') {
+        <table class="min-w-full text-xs">
+          <thead class="bg-slate-50 font-semibold text-slate-500">
+            <tr>
+              <th class="sticky left-0 z-10 bg-slate-50 px-3 py-2 text-left uppercase tracking-wide">Name</th>
+              @for (d of dayNumbers(); track d) {
+                <th class="w-7 px-0.5 py-2 text-center" [class.text-slate-300]="weekend()[d - 1]">{{ d }}</th>
+              }
+              <th class="px-2 py-2 text-right">P</th>
+              <th class="px-2 py-2 text-right">L</th>
+              <th class="px-2 py-2 text-right">A</th>
+              <th class="px-2 py-2 text-right">LV</th>
+              <th class="px-3 py-2 text-right">%</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @for (row of monthly()?.rows?.content ?? []; track row.user.id) {
+              <tr>
+                <td class="sticky left-0 z-10 max-w-44 truncate bg-white px-3 py-2">
+                  <a class="font-semibold text-slate-800 hover:text-primary" routerLink="/attendance" [queryParams]="{ userId: row.user.id, month: month }">{{ row.user.fullName }}</a>
+                </td>
+                @for (status of row.days; track $index) {
+                  <td class="px-0.5 py-1 text-center" [class.bg-slate-50]="weekend()[$index]">
+                    @if (status) {
+                      <span class="inline-flex size-6 items-center justify-center rounded text-[10px] font-bold" [class]="fills[status]">{{ codes[status] }}</span>
+                    }
+                  </td>
+                }
+                <td class="px-2 py-2 text-right">{{ row.counts.present }}</td>
+                <td class="px-2 py-2 text-right">{{ row.counts.late }}</td>
+                <td class="px-2 py-2 text-right" [class.text-red-600]="row.counts.absent">{{ row.counts.absent }}</td>
+                <td class="px-2 py-2 text-right">{{ row.counts.onLeave }}</td>
+                <td class="px-3 py-2 text-right font-semibold">{{ row.counts.percentage != null ? row.counts.percentage + '%' : '—' }}</td>
+              </tr>
+            } @empty {
+              <tr><td [attr.colspan]="dayNumbers().length + 6" class="px-4 py-14 text-center text-sm text-slate-500">{{ loading() ? 'Loading…' : 'Nobody matches these filters.' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      }
+      @case ('absentees') {
+        <table class="min-w-full divide-y divide-slate-200 text-sm">
+          <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <tr>
+              <th class="px-4 py-3">Date</th>
+              <th class="px-4 py-3">Name</th>
+              <th class="px-4 py-3">Marked by</th>
+              <th class="px-4 py-3">Remark</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            @for (r of absentees()?.content ?? []; track r.id) {
+              <tr class="hover:bg-slate-50/70">
+                <td class="whitespace-nowrap px-4 py-3 text-slate-600">{{ r.date | date: 'EEE d MMM y' }}</td>
+                <td class="px-4 py-3">
+                  <p class="font-semibold text-slate-800">{{ r.user.fullName }}</p>
+                  <p class="text-xs text-slate-500">{{ r.user.roleName }}{{ r.user.departmentName ? ' · ' + r.user.departmentName : '' }}</p>
+                </td>
+                <td class="px-4 py-3 text-slate-600">{{ r.markedByName ?? '—' }}</td>
+                <td class="px-4 py-3 text-slate-500">{{ r.remark ?? '—' }}</td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4" class="px-4 py-14 text-center text-slate-500">{{ loading() ? 'Loading…' : 'No absences in this range.' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      }
+    }
+  </div>
+
+  @if (currentPage(); as p) {
+    @if (p.totalPages > 1) {
+      <div class="flex items-center justify-between gap-4 border-t border-slate-100 px-4 py-3 text-sm text-slate-500">
+        <span>Page {{ p.page + 1 }} of {{ p.totalPages }} · {{ p.totalElements }} total</span>
+        <div class="flex gap-2">
+          <button type="button" class="btn-secondary px-3 py-1.5" [disabled]="p.page === 0 || loading()" (click)="goToPage(p.page - 1)">Previous</button>
+          <button type="button" class="btn-secondary px-3 py-1.5" [disabled]="p.page + 1 >= p.totalPages || loading()" (click)="goToPage(p.page + 1)">Next</button>
+        </div>
+      </div>
+    }
+  }
+</div>

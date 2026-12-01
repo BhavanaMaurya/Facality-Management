@@ -1,0 +1,167 @@
+<div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">My leave</h1>
+    <p class="mt-1 text-sm text-slate-500">Your balances and leave requests for {{ year }}. Paid leave is credited every month; when it runs out, apply for Loss of pay.</p>
+  </div>
+  <div class="flex gap-2">
+    <select class="form-input w-auto" [(ngModel)]="year" (ngModelChange)="applyFilters()" aria-label="Year">
+      @for (y of years; track y) {
+        <option [ngValue]="y">{{ y }}</option>
+      }
+    </select>
+    @if (auth.can('LEAVE_APPLY')) {
+      <button type="button" class="btn-primary whitespace-nowrap" [disabled]="!canApply()" (click)="formOpen.set(true)">
+        <svg class="size-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" /></svg>
+        Apply for leave
+      </button>
+    }
+  </div>
+</div>
+
+<!-- Balances -->
+@if (balancesLoading()) {
+  <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    @for (i of [1, 2, 3, 4]; track i) {
+      <div class="card h-32 animate-pulse bg-slate-100"></div>
+    }
+  </div>
+} @else {
+  <div class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    @for (balance of balances(); track balance.leaveTypeId) {
+      <div class="card p-5">
+        <div class="flex items-start justify-between gap-2">
+          <p class="text-sm font-medium text-slate-600">{{ balance.leaveTypeName }}</p>
+          @if (!balance.paid) {
+            <span class="badge bg-slate-100 text-slate-600">Unpaid</span>
+          }
+        </div>
+        @if (balance.unlimited) {
+          <p class="mt-2 text-3xl font-bold text-slate-900">{{ balance.used }}<span class="text-base font-medium text-slate-400"> days taken</span></p>
+          <p class="mt-3 text-xs text-slate-500">No balance needed{{ balance.pending ? ' · ' + balance.pending + ' pending' : '' }}. Deducted from salary.</p>
+        } @else {
+          <p class="mt-2 text-3xl font-bold text-slate-900">
+            {{ balance.available }}<span class="text-base font-medium text-slate-400"> available</span>
+          </p>
+          <div class="mt-3 flex h-1.5 overflow-hidden rounded-full bg-slate-100" [attr.aria-label]="balance.credited + ' of ' + balance.quota + ' days credited'">
+            <div class="bg-primary" [style.width.%]="percent(balance, balance.used)"></div>
+            <div class="bg-amber-400" [style.width.%]="percent(balance, balance.pending)"></div>
+            <div class="bg-teal-200" [style.width.%]="percent(balance, balance.available ?? 0)"></div>
+          </div>
+          <p class="mt-2 text-xs text-slate-500">
+            {{ balance.credited }} of {{ balance.quota }} credited ({{ balance.perMonth }}/month){{ balance.carriedForward ? ' + ' + balance.carriedForward + ' carried' : '' }} · {{ balance.used }} used{{ balance.pending ? ' · ' + balance.pending + ' pending' : '' }}
+          </p>
+        }
+      </div>
+    } @empty {
+      <div class="card col-span-full px-6 py-10 text-center">
+        <p class="font-medium text-slate-700">No leave types for your role</p>
+        <p class="mt-1 text-sm text-slate-500">Ask your administrator to set leave quotas for your role.</p>
+      </div>
+    }
+  </div>
+}
+
+@if (!balancesLoading() && balances().length) {
+  <app-leave-ledger [balances]="balances()" [year]="year" />
+}
+
+<!-- Requests -->
+<div class="card mt-6 overflow-hidden">
+  <div class="flex flex-col gap-3 border-b border-slate-100 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+    <h2 class="text-base font-semibold text-slate-900">My requests</h2>
+    <select class="form-input sm:w-48" [(ngModel)]="status" (ngModelChange)="applyFilters()" aria-label="Filter by status">
+      <option value="">Any status</option>
+      @for (s of statuses; track s) {
+        <option [value]="s">{{ statusLabels[s] }}</option>
+      }
+    </select>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200 text-sm">
+      <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <tr>
+          <th class="px-4 py-3">Leave</th>
+          <th class="px-4 py-3">Dates</th>
+          <th class="px-4 py-3">Days</th>
+          <th class="px-4 py-3">Status</th>
+          <th class="px-4 py-3">Decision</th>
+          <th class="px-4 py-3 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        @if (loading() && !page()) {
+          @for (i of [1, 2, 3]; track i) {
+            <tr><td colspan="6" class="px-4 py-4"><div class="h-5 animate-pulse rounded bg-slate-100"></div></td></tr>
+          }
+        } @else {
+          @for (request of page()?.content ?? []; track request.id) {
+            <tr class="align-top transition hover:bg-slate-50/70" [class.opacity-60]="busyId() === request.id">
+              <td class="px-4 py-3">
+                <p class="font-semibold text-slate-800">{{ request.leaveTypeName }}</p>
+                <p class="max-w-xs text-xs text-slate-500">{{ request.reason }}</p>
+                @if (request.attachmentName) {
+                  <button type="button" class="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:text-primary-hover" (click)="openAttachment(request)">
+                    <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" /></svg>
+                    {{ request.attachmentName }}
+                  </button>
+                }
+              </td>
+              <td class="whitespace-nowrap px-4 py-3 text-slate-600">
+                {{ request.fromDate | date: 'd MMM y' }}
+                @if (request.toDate !== request.fromDate) {
+                  – {{ request.toDate | date: 'd MMM y' }}
+                }
+                @if (request.halfDay) {
+                  <span class="block text-xs text-slate-400">Half day</span>
+                }
+              </td>
+              <td class="px-4 py-3 font-medium text-slate-800">{{ request.days }}</td>
+              <td class="px-4 py-3"><span [class]="statusBadges[request.status]">{{ statusLabels[request.status] }}</span></td>
+              <td class="px-4 py-3 text-xs text-slate-500">
+                @if (request.decidedByName) {
+                  <p class="font-medium text-slate-700">{{ request.decidedByName }}</p>
+                  <p>{{ request.decidedAt | date: 'd MMM y, h:mm a' }}</p>
+                  @if (request.decisionRemark) {
+                    <p class="mt-0.5 italic">“{{ request.decisionRemark }}”</p>
+                  }
+                } @else {
+                  —
+                }
+              </td>
+              <td class="px-4 py-3 text-right">
+                @if (request.canCancel) {
+                  <button type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50" [disabled]="busyId() === request.id" (click)="cancel(request)">Cancel</button>
+                } @else {
+                  <span class="text-xs text-slate-400">—</span>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="px-4 py-14 text-center">
+                <p class="font-medium text-slate-700">No leave requests</p>
+                <p class="mt-1 text-sm text-slate-500">Requests you make for {{ year }} will appear here.</p>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (page(); as p) {
+    @if (p.totalPages > 1) {
+      <div class="flex items-center justify-between gap-4 border-t border-slate-100 px-4 py-3 text-sm text-slate-500">
+        <span>Page {{ p.page + 1 }} of {{ p.totalPages }}</span>
+        <div class="flex gap-2">
+          <button type="button" class="btn-secondary px-3 py-1.5" [disabled]="p.page === 0 || loading()" (click)="goToPage(p.page - 1)">Previous</button>
+          <button type="button" class="btn-secondary px-3 py-1.5" [disabled]="p.page + 1 >= p.totalPages || loading()" (click)="goToPage(p.page + 1)">Next</button>
+        </div>
+      </div>
+    }
+  }
+</div>
+
+@if (formOpen()) {
+  <app-leave-apply-form [balances]="balances()" (saved)="onSaved()" (closed)="formOpen.set(false)" />
+}

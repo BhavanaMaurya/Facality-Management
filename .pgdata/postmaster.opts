@@ -1,0 +1,1 @@
+/usr/lib/postgresql/16/bin/postgres "-D" "/home/thrymr/Downloads/project-l1/.pgdata" "-p" "5433" "-k" "/tmp/claude-1000"

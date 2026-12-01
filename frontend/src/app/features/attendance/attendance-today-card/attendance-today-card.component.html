@@ -1,0 +1,22 @@
+@if (progress(); as p) {
+  @if (p.total) {
+    <section class="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div class="min-w-0 flex-1">
+        <p class="text-sm font-semibold text-slate-900">{{ p.label }}</p>
+        <div class="mt-2 flex items-center gap-3">
+          <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-100 sm:max-w-xs">
+            <div class="h-full rounded-full bg-primary" [style.width.%]="percent(p)"></div>
+          </div>
+          <span class="text-sm font-medium text-slate-700">{{ p.marked }} / {{ p.total }}</span>
+        </div>
+        <p class="mt-1 text-xs text-slate-500">
+          {{ p.marked === p.total ? 'All done.' : p.total - p.marked + ' not marked yet.' }}
+          @if (p.absent) {
+            {{ p.absent }} absent.
+          }
+        </p>
+      </div>
+      <a [routerLink]="p.link" class="btn-primary">{{ p.action }}</a>
+    </section>
+  }
+}

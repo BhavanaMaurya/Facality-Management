@@ -1,0 +1,96 @@
+<div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Roles</h1>
+    <p class="mt-1 text-sm text-slate-500">Each user has one role. What they can open and do is exactly that role's permissions.</p>
+  </div>
+  @if (canManage) {
+    <button type="button" class="btn-primary" (click)="openCreate()">
+      <svg class="size-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" /></svg>
+      Add role
+    </button>
+  }
+</div>
+
+<div class="card mt-6 overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200 text-sm">
+      <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <tr>
+          <th class="px-4 py-3">Role</th>
+          <th class="px-4 py-3">Level</th>
+          <th class="px-4 py-3">Category</th>
+          <th class="px-4 py-3">Rules</th>
+          <th class="px-4 py-3">Users</th>
+          <th class="px-4 py-3">Status</th>
+          <th class="px-4 py-3 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        @if (loading()) {
+          @for (i of [1, 2, 3, 4]; track i) {
+            <tr><td colspan="7" class="px-4 py-4"><div class="h-5 animate-pulse rounded bg-slate-100"></div></td></tr>
+          }
+        } @else {
+          @for (role of roles(); track role.id) {
+            <tr class="transition hover:bg-slate-50/70" [class.opacity-60]="busyId() === role.id">
+              <td class="px-4 py-3">
+                <p class="font-semibold text-slate-800">
+                  {{ role.name }}
+                  @if (role.system) {
+                    <span class="badge ml-1 bg-slate-800 text-white" title="System role: cannot be changed and holds every permission">Locked</span>
+                  }
+                </p>
+                <p class="text-xs text-slate-500">{{ role.code }}{{ role.description ? ' · ' + role.description : '' }}</p>
+              </td>
+              <td class="px-4 py-3 font-medium text-slate-700">{{ role.level }}</td>
+              <td class="px-4 py-3">
+                <span class="badge" [class]="role.category === 'STAFF' ? 'badge bg-accent text-primary-dark' : 'badge bg-slate-100 text-slate-700'">{{ categoryLabels[role.category] }}</span>
+              </td>
+              <td class="px-4 py-3 text-xs text-slate-500">
+                {{ role.requiresDepartment ? 'Needs department' : 'No department' }}{{ role.onePerDepartment ? ' · One per department' : '' }}
+              </td>
+              <td class="px-4 py-3 text-slate-700">{{ role.userCount }}</td>
+              <td class="px-4 py-3">
+                @if (role.active) {
+                  <span class="badge bg-emerald-50 text-emerald-700">Active</span>
+                } @else {
+                  <span class="badge bg-red-50 text-red-700">Inactive</span>
+                }
+              </td>
+              <td class="px-4 py-3">
+                <div class="flex justify-end gap-1">
+                  <button type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-accent/60" (click)="permissionsRole.set(role)">
+                    {{ manageable(role) ? 'Permissions' : 'View permissions' }}
+                  </button>
+                  @if (manageable(role)) {
+                    <button type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100" [disabled]="busyId() === role.id" (click)="openEdit(role)">Edit</button>
+                    <button type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100" [class.text-amber-700]="role.active" [class.text-emerald-700]="!role.active" [disabled]="busyId() === role.id" (click)="toggleStatus(role)">
+                      {{ role.active ? 'Deactivate' : 'Activate' }}
+                    </button>
+                    <button type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-40" [disabled]="busyId() === role.id" [title]="role.userCount ? 'Users still have this role' : 'Delete role'" (click)="remove(role)">Delete</button>
+                  }
+                </div>
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7" class="px-4 py-14 text-center text-slate-500">No roles yet.</td></tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+</div>
+
+@if (formOpen()) {
+  <app-role-form [role]="editing()" (saved)="onSaved($event, !editing())" (closed)="formOpen.set(false)" />
+}
+
+@if (permissionsRole(); as role) {
+  <app-role-permissions
+    [role]="role"
+    [catalogue]="catalogue()"
+    [readonly]="!manageable(role)"
+    (saved)="onPermissionsSaved()"
+    (closed)="permissionsRole.set(null)"
+  />
+}

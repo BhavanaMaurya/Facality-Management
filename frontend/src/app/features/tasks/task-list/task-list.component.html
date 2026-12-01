@@ -1,0 +1,197 @@
+<div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Tasks</h1>
+    <p class="mt-1 text-sm text-slate-500">Work assigned to you{{ canAssign() ? ' and work you assigned' : '' }}. Overdue work is highlighted.</p>
+  </div>
+  @if (canAssign()) {
+    <button type="button" class="btn-primary whitespace-nowrap" (click)="formOpen.set(true)">
+      <svg class="size-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" /></svg>
+      New task
+    </button>
+  }
+</div>
+
+<div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+  <div class="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-sm font-semibold" role="tablist">
+    <button type="button" role="tab" class="rounded-lg px-3 py-1.5 transition" [class]="tab() === 'mine' ? 'bg-accent text-primary-dark' : 'text-slate-500 hover:text-slate-700'" [attr.aria-selected]="tab() === 'mine'" (click)="selectTab('mine')">Assigned to me</button>
+    @if (canAssign()) {
+      <button type="button" role="tab" class="rounded-lg px-3 py-1.5 transition" [class]="tab() === 'created' ? 'bg-accent text-primary-dark' : 'text-slate-500 hover:text-slate-700'" [attr.aria-selected]="tab() === 'created'" (click)="selectTab('created')">Assigned by me</button>
+    }
+    @if (canOversee()) {
+      <button type="button" role="tab" class="rounded-lg px-3 py-1.5 transition" [class]="tab() === 'all' ? 'bg-accent text-primary-dark' : 'text-slate-500 hover:text-slate-700'" [attr.aria-selected]="tab() === 'all'" (click)="selectTab('all')">{{ auth.scope('TASK') === 'ALL' ? 'All tasks' : 'Department' }}</button>
+    }
+  </div>
+  @if (tab() === 'mine') {
+    <div class="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-sm font-semibold" aria-label="View">
+      <button type="button" class="rounded-lg px-3 py-1.5" [class]="view() === 'list' ? 'bg-slate-100 text-slate-800' : 'text-slate-500'" [attr.aria-pressed]="view() === 'list'" (click)="setView('list')">List</button>
+      <button type="button" class="rounded-lg px-3 py-1.5" [class]="view() === 'board' ? 'bg-slate-100 text-slate-800' : 'text-slate-500'" [attr.aria-pressed]="view() === 'board'" (click)="setView('board')">Board</button>
+    </div>
+  }
+</div>
+
+<!-- Filters -->
+<div class="card mt-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-[1fr_12rem_12rem_auto]">
+  <input type="search" class="form-input" placeholder="Search by title" aria-label="Search by title" [(ngModel)]="search" (ngModelChange)="onSearch()" />
+  @if (!(tab() === 'mine' && view() === 'board')) {
+    <select class="form-input" [(ngModel)]="status" (ngModelChange)="applyFilters()" aria-label="Filter by status">
+      <option value="">{{ tab() === 'mine' ? 'Any status' : 'Anyone in any status' }}</option>
+      @for (s of statuses; track s) {
+        <option [value]="s">{{ tab() === 'mine' ? statusLabels[s] : 'Someone ' + statusLabels[s].toLowerCase() }}</option>
+      }
+    </select>
+  } @else {
+    <div class="hidden lg:block"></div>
+  }
+  <select class="form-input" [(ngModel)]="priority" (ngModelChange)="applyFilters()" aria-label="Filter by priority">
+    <option value="">Any priority</option>
+    @for (p of priorities; track p) {
+      <option [value]="p">{{ priorityLabels[p] }}</option>
+    }
+  </select>
+  <label class="flex items-center gap-2 whitespace-nowrap rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700">
+    <input type="checkbox" class="size-4 rounded border-slate-300 accent-red-600" [(ngModel)]="overdue" (ngModelChange)="applyFilters()" />
+    Overdue only
+  </label>
+</div>
+
+@if (tab() === 'mine' && view() === 'board') {
+  <!-- Board -->
+  <div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    @for (column of columns(); track column.title) {
+      <section class="rounded-2xl bg-slate-100/70 p-3">
+        <h2 class="flex items-center justify-between px-1 text-sm font-semibold text-slate-700">
+          {{ column.title }}
+          <span class="rounded-full bg-white px-2 text-xs text-slate-500">{{ column.rows.length }}</span>
+        </h2>
+        <div class="mt-3 space-y-2">
+          @if (loading() && !mine()) {
+            <div class="card h-20 animate-pulse bg-white"></div>
+          }
+          @for (task of column.rows; track task.assignmentId) {
+            <a [routerLink]="['/tasks', task.taskId]" class="card block p-3 transition hover:border-primary" [class.border-red-300]="task.overdue">
+              <div class="flex items-start justify-between gap-2">
+                <p class="font-semibold text-slate-800">{{ task.title }}</p>
+                <span [class]="priorityBadges[task.priority]">{{ priorityLabels[task.priority] }}</span>
+              </div>
+              <p class="mt-1 text-xs text-slate-500">From {{ task.createdBy.fullName }}</p>
+              <p class="mt-2 text-xs font-medium" [class.text-red-600]="task.overdue" [class.text-slate-500]="!task.overdue">
+                Due {{ task.dueDate | date: 'd MMM' }}{{ dueLabel(task.dueDate, task.status !== 'SUBMITTED' && task.status !== 'COMPLETED') ? ' · ' + dueLabel(task.dueDate, task.status !== 'SUBMITTED' && task.status !== 'COMPLETED') : '' }}
+                @if (task.status === 'REOPENED') {
+                  <span class="ml-1 text-rose-600">· Reopened</span>
+                }
+              </p>
+            </a>
+          } @empty {
+            @if (!loading()) {
+              <p class="px-1 py-4 text-center text-xs text-slate-400">Nothing here</p>
+            }
+          }
+        </div>
+      </section>
+    }
+  </div>
+} @else {
+  <div class="card mt-4 overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="min-w-full divide-y divide-slate-200 text-sm">
+        <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <tr>
+            <th class="px-4 py-3">Task</th>
+            <th class="px-4 py-3">Priority</th>
+            <th class="px-4 py-3">Due</th>
+            <th class="px-4 py-3">{{ tab() === 'mine' ? 'Status' : 'Progress' }}</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          @if (loading() && !(tab() === 'mine' ? mine() : tasks())) {
+            @for (i of [1, 2, 3]; track i) {
+              <tr><td colspan="4" class="px-4 py-4"><div class="h-5 animate-pulse rounded bg-slate-100"></div></td></tr>
+            }
+          } @else if (tab() === 'mine') {
+            @for (task of mine()?.content ?? []; track task.assignmentId) {
+              <tr class="cursor-pointer align-top transition hover:bg-slate-50/70" [class.bg-red-50/40]="task.overdue" [routerLink]="['/tasks', task.taskId]">
+                <td class="px-4 py-3">
+                  <a [routerLink]="['/tasks', task.taskId]" class="font-semibold text-slate-800 hover:text-primary">{{ task.title }}</a>
+                  <p class="text-xs text-slate-500">From {{ task.createdBy.fullName }} · {{ task.createdBy.roleName }}</p>
+                </td>
+                <td class="px-4 py-3"><span [class]="priorityBadges[task.priority]">{{ priorityLabels[task.priority] }}</span></td>
+                <td class="whitespace-nowrap px-4 py-3">
+                  <p class="text-slate-700" [class.font-semibold]="task.overdue" [class.text-red-600]="task.overdue">{{ task.dueDate | date: 'd MMM y' }}</p>
+                  @if (dueLabel(task.dueDate, task.status !== 'SUBMITTED' && task.status !== 'COMPLETED'); as label) {
+                    <p class="text-xs" [class.text-red-600]="task.overdue" [class.text-amber-600]="!task.overdue">{{ label }}</p>
+                  }
+                </td>
+                <td class="px-4 py-3"><span [class]="statusBadges[task.status]">{{ statusLabels[task.status] }}</span></td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="px-4 py-14 text-center">
+                  <p class="font-medium text-slate-700">No tasks</p>
+                  <p class="mt-1 text-sm text-slate-500">Tasks assigned to you will appear here.</p>
+                </td>
+              </tr>
+            }
+          } @else {
+            @for (task of tasks()?.content ?? []; track task.id) {
+              @let late = task.progress.overdue > 0;
+              <tr class="cursor-pointer align-top transition hover:bg-slate-50/70" [class.bg-red-50/40]="late" [routerLink]="['/tasks', task.id]">
+                <td class="px-4 py-3">
+                  <a [routerLink]="['/tasks', task.id]" class="font-semibold text-slate-800 hover:text-primary">{{ task.title }}</a>
+                  <p class="text-xs text-slate-500">
+                    @if (tab() === 'all') {
+                      By {{ task.createdBy.fullName }} ·
+                    }
+                    {{ task.audience ?? task.progress.total + (task.progress.total === 1 ? ' person' : ' people') }}
+                  </p>
+                </td>
+                <td class="px-4 py-3"><span [class]="priorityBadges[task.priority]">{{ priorityLabels[task.priority] }}</span></td>
+                <td class="whitespace-nowrap px-4 py-3">
+                  <p class="text-slate-700" [class.font-semibold]="late" [class.text-red-600]="late">{{ task.dueDate | date: 'd MMM y' }}</p>
+                  @if (late) {
+                    <p class="text-xs text-red-600">{{ task.progress.overdue }} overdue</p>
+                  }
+                </td>
+                <td class="min-w-48 px-4 py-3">
+                  <div class="flex h-2 overflow-hidden rounded-full bg-slate-100" [attr.aria-label]="task.progress.completed + ' of ' + task.progress.total + ' completed'">
+                    <div class="bg-emerald-500" [style.width.%]="percent(task, task.progress.completed)"></div>
+                    <div class="bg-amber-400" [style.width.%]="percent(task, task.progress.submitted)"></div>
+                    <div class="bg-sky-400" [style.width.%]="percent(task, task.progress.inProgress)"></div>
+                  </div>
+                  <p class="mt-1 text-xs text-slate-500">
+                    {{ task.progress.completed }}/{{ task.progress.total }} completed
+                    @if (task.progress.submitted) {
+                      · <span class="font-semibold text-amber-700">{{ task.progress.submitted }} to review</span>
+                    }
+                  </p>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="4" class="px-4 py-14 text-center">
+                  <p class="font-medium text-slate-700">No tasks</p>
+                  <p class="mt-1 text-sm text-slate-500">{{ tab() === 'created' ? 'Tasks you assign will appear here.' : 'No tasks match these filters.' }}</p>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (tab() === 'mine' ? mine() : tasks(); as p) {
+      @if (p.totalPages > 1) {
+        <div class="flex items-center justify-between gap-4 border-t border-slate-100 px-4 py-3 text-sm text-slate-500">
+          <span>Page {{ p.page + 1 }} of {{ p.totalPages }}</span>
+          <div class="flex gap-2">
+            <button type="button" class="btn-secondary px-3 py-1.5" [disabled]="p.page === 0 || loading()" (click)="goToPage(p.page - 1)">Previous</button>
+            <button type="button" class="btn-secondary px-3 py-1.5" [disabled]="p.page + 1 >= p.totalPages || loading()" (click)="goToPage(p.page + 1)">Next</button>
+          </div>
+        </div>
+      }
+    }
+  </div>
+}
+
+@if (formOpen()) {
+  <app-task-form (saved)="onCreated($event)" (closed)="formOpen.set(false)" />
+}

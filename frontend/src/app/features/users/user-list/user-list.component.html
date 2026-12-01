@@ -1,0 +1,150 @@
+<div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">Users</h1>
+    <p class="mt-1 text-sm text-slate-500">
+      {{ auth.scope('USER') === 'ALL' ? 'Staff and students across all departments.' : auth.scope('USER') === 'DEPARTMENT' ? 'People in your department.' : 'Your own record.' }}
+    </p>
+  </div>
+  @if (auth.can('USER_CREATE')) {
+    <button type="button" class="btn-primary" (click)="openCreate()">
+      <svg class="size-4" viewBox="0 0 20 20" fill="currentColor"><path d="M10.75 4.75a.75.75 0 0 0-1.5 0v4.5h-4.5a.75.75 0 0 0 0 1.5h4.5v4.5a.75.75 0 0 0 1.5 0v-4.5h4.5a.75.75 0 0 0 0-1.5h-4.5v-4.5Z" /></svg>
+      Add user
+    </button>
+  }
+</div>
+
+<!-- Filters -->
+<div class="card mt-6 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
+  <div class="relative">
+    <svg class="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11ZM2 9a7 7 0 1 1 12.45 4.39l3.08 3.08a.75.75 0 1 1-1.06 1.06l-3.08-3.08A7 7 0 0 1 2 9Z" clip-rule="evenodd" /></svg>
+    <input type="search" class="form-input pl-9" placeholder="Search name, mobile, email" [(ngModel)]="search" (ngModelChange)="onSearch()" aria-label="Search users" />
+  </div>
+  <select class="form-input" [(ngModel)]="category" (ngModelChange)="applyFilters()" aria-label="Filter by category">
+    <option value="">Staff &amp; students</option>
+    @for (c of categories; track c) {
+      <option [value]="c">{{ categoryLabels[c] }}</option>
+    }
+  </select>
+  @if (roleOptions().length) {
+    <select class="form-input" [(ngModel)]="roleId" (ngModelChange)="applyFilters()" aria-label="Filter by role">
+      <option [ngValue]="null">All roles</option>
+      @for (r of roleOptions(); track r.id) {
+        <option [ngValue]="r.id">{{ r.name }}</option>
+      }
+    </select>
+  }
+  @if (showDepartmentFilter) {
+    <select class="form-input" [(ngModel)]="departmentId" (ngModelChange)="applyFilters()" aria-label="Filter by department">
+      <option [ngValue]="null">All departments</option>
+      @for (d of departments(); track d.id) {
+        <option [ngValue]="d.id">{{ d.name }}</option>
+      }
+    </select>
+  }
+  <select class="form-input" [(ngModel)]="status" (ngModelChange)="applyFilters()" aria-label="Filter by status">
+    <option value="">Any status</option>
+    <option value="active">Active</option>
+    <option value="inactive">Inactive</option>
+  </select>
+</div>
+
+<!-- Table -->
+<div class="card mt-4 overflow-hidden">
+  <div class="overflow-x-auto">
+    <table class="min-w-full divide-y divide-slate-200 text-sm">
+      <thead class="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
+        <tr>
+          <th class="px-4 py-3">User</th>
+          <th class="px-4 py-3">Role</th>
+          <th class="px-4 py-3">Department</th>
+          <th class="px-4 py-3">Status</th>
+          <th class="px-4 py-3">Last login</th>
+          <th class="px-4 py-3 text-right">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        @if (loading() && !page()) {
+          @for (i of [1, 2, 3, 4, 5]; track i) {
+            <tr><td colspan="6" class="px-4 py-4"><div class="h-5 animate-pulse rounded bg-slate-100"></div></td></tr>
+          }
+        } @else {
+          @for (user of page()?.content ?? []; track user.id) {
+            <tr class="transition hover:bg-slate-50/70" [class.opacity-60]="busyId() === user.id">
+              <td class="px-4 py-3">
+                <p class="font-semibold text-slate-800">{{ user.fullName }}</p>
+                <p class="text-xs text-slate-500">{{ user.mobile }}{{ user.email ? ' · ' + user.email : '' }}</p>
+              </td>
+              <td class="px-4 py-3">
+                <span [class]="roleBadge(user)">{{ user.role.name }}</span>
+              </td>
+              <td class="px-4 py-3 text-slate-600">{{ user.departmentName ?? '—' }}</td>
+              <td class="px-4 py-3">
+                <div class="flex flex-wrap gap-1">
+                  @if (user.active) {
+                    <span class="badge bg-emerald-50 text-emerald-700">Active</span>
+                  } @else {
+                    <span class="badge bg-red-50 text-red-700">Inactive</span>
+                  }
+                  @if (user.mustChangePassword) {
+                    <span class="badge bg-amber-50 text-amber-700" title="Must change the temporary password at next sign-in">Temporary password</span>
+                  }
+                </div>
+              </td>
+              <td class="whitespace-nowrap px-4 py-3 text-slate-500">{{ user.lastLoginAt ? (user.lastLoginAt | date: 'd MMM y, h:mm a') : 'Never' }}</td>
+              <td class="px-4 py-3">
+                @if (hasAnyAction(user)) {
+                  <div class="flex justify-end gap-1">
+                    @if (canSeeAttendance(user)) {
+                      <a class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100" routerLink="/attendance" [queryParams]="{ userId: user.id }">Attendance</a>
+                    }
+                    @if (auth.canManage('USER_UPDATE', user)) {
+                      <button type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-accent/60" [disabled]="busyId() === user.id" (click)="openEdit(user)">Edit</button>
+                    }
+                    @if (auth.canManage('USER_STATUS', user)) {
+                      <button type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-100" [class.text-amber-700]="user.active" [class.text-emerald-700]="!user.active" [disabled]="busyId() === user.id" (click)="toggleStatus(user)">
+                        {{ user.active ? 'Deactivate' : 'Activate' }}
+                      </button>
+                    }
+                    @if (auth.canManage('USER_RESET_PASSWORD', user)) {
+                      <button type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-100" [disabled]="busyId() === user.id" (click)="resetPassword(user)">Reset password</button>
+                    }
+                    @if (auth.canManage('USER_DELETE', user)) {
+                      <button type="button" class="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50" [disabled]="busyId() === user.id" (click)="remove(user)">Delete</button>
+                    }
+                  </div>
+                } @else {
+                  <p class="text-right text-xs text-slate-400">—</p>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="6" class="px-4 py-14 text-center">
+                <p class="font-medium text-slate-700">No users found</p>
+                <p class="mt-1 text-sm text-slate-500">Try different filters{{ auth.can('USER_CREATE') ? ', or add a new user' : '' }}.</p>
+              </td>
+            </tr>
+          }
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (page(); as p) {
+    <div class="flex items-center justify-between gap-4 border-t border-slate-100 px-4 py-3 text-sm text-slate-500">
+      <span>{{ rangeLabel() }}</span>
+      <div class="flex gap-2">
+        <button type="button" class="btn-secondary px-3 py-1.5" [disabled]="p.page === 0 || loading()" (click)="goToPage(p.page - 1)">Previous</button>
+        <button type="button" class="btn-secondary px-3 py-1.5" [disabled]="p.page + 1 >= p.totalPages || loading()" (click)="goToPage(p.page + 1)">Next</button>
+      </div>
+    </div>
+  }
+</div>
+
+@if (formOpen()) {
+  <app-user-form [user]="editing()" [departments]="departments()" (saved)="onSaved()" (closed)="formOpen.set(false)" />
+}
+
+@if (resetting(); as user) {
+  <app-reset-password [user]="user" (saved)="onPasswordReset()" (closed)="resetting.set(null)" />
+}

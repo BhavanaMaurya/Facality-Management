@@ -1,0 +1,107 @@
+<app-modal title="Apply for leave" subtitle="Your request goes to the people who approve leave for your role." (closed)="closed.emit()">
+  @if (errorMessage()) {
+    <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ errorMessage() }}</div>
+  }
+
+  <form class="space-y-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div>
+      <label class="form-label" for="leaveTypeId">Leave type</label>
+      <select id="leaveTypeId" class="form-input" [class.is-invalid]="invalid('leaveTypeId')" formControlName="leaveTypeId">
+        <option [ngValue]="null" disabled>Choose a leave type</option>
+        @for (balance of balances(); track balance.leaveTypeId) {
+          <option [ngValue]="balance.leaveTypeId">
+            @if (balance.unlimited) {
+              {{ balance.leaveTypeName }} · unpaid, no balance needed
+            } @else {
+              {{ balance.leaveTypeName }} · {{ balance.available }} day(s) available
+            }
+          </option>
+        }
+      </select>
+      @if (invalid('leaveTypeId')) {
+        <p class="form-error">{{ error('leaveTypeId', 'Choose a leave type.') }}</p>
+      }
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class="form-label" for="fromDate">From</label>
+        <input id="fromDate" type="date" class="form-input" [class.is-invalid]="invalid('fromDate')" formControlName="fromDate" />
+        @if (invalid('fromDate')) {
+          <p class="form-error">{{ error('fromDate', 'From date is required.') }}</p>
+        }
+      </div>
+      <div>
+        <label class="form-label" for="toDate">To</label>
+        <input id="toDate" type="date" class="form-input" [class.is-invalid]="invalid('toDate') || days() <= 0" [min]="form.controls.fromDate.value" formControlName="toDate" />
+        @if (invalid('toDate')) {
+          <p class="form-error">{{ error('toDate', 'To date is required.') }}</p>
+        } @else if (days() <= 0) {
+          <p class="form-error">To date cannot be before from date.</p>
+        }
+      </div>
+    </div>
+
+    <label class="flex items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm" [class.opacity-50]="!singleDay()">
+      <input type="checkbox" class="mt-0.5 size-4 rounded border-slate-300 accent-primary" formControlName="halfDay" />
+      <span>
+        <span class="font-medium text-slate-800">Half day</span>
+        <span class="block text-xs text-slate-500">Only for a single day; counts as 0.5 days.</span>
+      </span>
+    </label>
+
+    <div class="flex items-center justify-between rounded-xl bg-background px-4 py-3 text-sm">
+      <span class="text-slate-500">Days requested</span>
+      <span class="font-semibold" [class.text-red-600]="overBalance()" [class.text-slate-900]="!overBalance()">
+        {{ days() > 0 ? days() : '—' }}
+        @if (selected(); as s) {
+          @if (!s.unlimited) {
+            <span class="font-normal text-slate-500"> / {{ s.available }} available now</span>
+          }
+        }
+      </span>
+    </div>
+    @if (overBalance()) {
+      <div class="-mt-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+        This is more than your balance today. Paid leave can only use days credited by the month of the leave.
+        @if (selected()!.useBeforeUnpaid && (selected()!.available ?? 0) > 0) {
+          Apply for your {{ selected()!.available }} day(s) of {{ selected()!.leaveTypeName }} first, then the rest as {{ lossOfPay()?.leaveTypeName ?? 'unpaid leave' }}.
+        } @else if (lossOfPay(); as lop) {
+          <button type="button" class="mt-1 block font-semibold text-amber-900 underline" (click)="switchToLossOfPay()">Apply as {{ lop.leaveTypeName }} instead</button>
+        }
+      </div>
+    }
+    @if (selected()?.unlimited && useFirst().length) {
+      <div class="-mt-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
+        Use your remaining
+        @for (b of useFirst(); track b.leaveTypeId; let last = $last) {
+          <strong>{{ b.available }} day(s) of {{ b.leaveTypeName }}</strong>{{ last ? '' : ' and ' }}
+        }
+        first. {{ selected()!.leaveTypeName }} is for when they run out.
+      </div>
+    }
+
+    <div>
+      <label class="form-label" for="reason">Reason</label>
+      <textarea id="reason" rows="3" class="form-input" [class.is-invalid]="invalid('reason')" formControlName="reason" placeholder="Tell your approver why you need leave"></textarea>
+      @if (invalid('reason')) {
+        <p class="form-error">{{ error('reason', 'Reason is required (at most 1000 characters).') }}</p>
+      }
+    </div>
+
+    <div>
+      <label class="form-label" for="attachment">Attachment <span class="font-normal text-slate-400">(optional · PDF, PNG or JPG, up to 5 MB)</span></label>
+      <input id="attachment" type="file" accept=".pdf,.png,.jpg,.jpeg" class="form-input file:mr-3 file:rounded-md file:border-0 file:bg-accent file:px-3 file:py-1 file:text-sm file:font-semibold file:text-primary-dark" (change)="onFile($event)" />
+      @if (fileError()) {
+        <p class="form-error">{{ fileError() }}</p>
+      }
+    </div>
+
+    <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+      <button type="button" class="btn-secondary" (click)="closed.emit()">Cancel</button>
+      <button type="submit" class="btn-primary" [disabled]="submitting()">
+        {{ submitting() ? 'Sending…' : 'Apply' }}
+      </button>
+    </div>
+  </form>
+</app-modal>

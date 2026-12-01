@@ -1,0 +1,23 @@
+# Local PostgreSQL for the backend.
+# Mapped to host port 5433 so it doesn't clash with a PostgreSQL already running on 5432.
+# Start: docker compose up -d
+# Then run the backend with: DB_URL=jdbc:postgresql://localhost:5433/edusphere
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: checkats-postgres
+    environment:
+      POSTGRES_DB: edusphere
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - checkats-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d edusphere"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  checkats-pgdata:

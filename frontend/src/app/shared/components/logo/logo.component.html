@@ -1,0 +1,12 @@
+<svg [attr.width]="size()" [attr.height]="size()" viewBox="0 0 48 48" role="img" aria-label="EduSphere logo">
+  <rect width="48" height="48" rx="12" [attr.fill]="colors().tile" />
+  <g transform="rotate(-20 24 24)" fill="none" [attr.stroke]="colors().orbit" stroke-width="2.5" stroke-linecap="round">
+    <ellipse cx="24" cy="24" rx="18" ry="6.5" />
+  </g>
+  <circle cx="24" cy="24" r="11" [attr.fill]="colors().sphere" />
+  <path d="M18 22q3-1.5 6 0q3-1.5 6 0v6q-3-1.5-6 0q-3-1.5-6 0zM24 22v6" fill="none" [attr.stroke]="colors().book" stroke-width="1.6" stroke-linejoin="round" />
+  <g transform="rotate(-20 24 24)" [attr.stroke]="colors().orbit" stroke-width="2.5" stroke-linecap="round">
+    <path d="M6 24A18 6.5 0 0 0 42 24" fill="none" />
+    <circle cx="39.6" cy="27.25" r="2.4" [attr.fill]="colors().orbit" stroke="none" />
+  </g>
+</svg>

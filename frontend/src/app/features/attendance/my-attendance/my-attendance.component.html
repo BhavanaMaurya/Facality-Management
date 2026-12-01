@@ -1,0 +1,124 @@
+<div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+  <div>
+    <h1 class="text-2xl font-bold text-slate-900">{{ isSelf() ? 'My attendance' : 'Attendance' }}</h1>
+    <p class="mt-1 text-sm text-slate-500">
+      @if (isSelf()) {
+        Your attendance by day. Approved leave shows as On leave.
+      } @else if (calendar(); as c) {
+        {{ c.user.fullName }} · {{ c.user.roleName }}{{ c.user.departmentName ? ' · ' + c.user.departmentName : '' }}
+      }
+    </p>
+  </div>
+  <div class="flex items-center gap-1">
+    <button type="button" class="btn-secondary px-3" (click)="shiftMonth(-1)" aria-label="Previous month">‹</button>
+    <span class="min-w-36 text-center text-sm font-semibold text-slate-800">{{ month() + '-01' | date: 'MMMM y' }}</span>
+    <button type="button" class="btn-secondary px-3" [disabled]="month() >= thisMonth" (click)="shiftMonth(1)" aria-label="Next month">›</button>
+  </div>
+</div>
+
+@if (isSelf()) {
+  <div class="mt-6">
+    <app-check-in-card (changed)="load()" />
+  </div>
+}
+
+@if (calendar(); as c) {
+  <div class="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+    <div class="card p-4">
+      <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Attendance</p>
+      <p class="mt-1 text-2xl font-bold text-slate-900">{{ c.counts.percentage != null ? c.counts.percentage + '%' : '—' }}</p>
+    </div>
+    @for (s of statuses; track s) {
+      <div class="card p-4">
+        <p class="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-slate-500"><span class="size-2 rounded-full" [class]="fills[s]"></span>{{ labels[s] }}</p>
+        <p class="mt-1 text-2xl font-bold text-slate-900">{{ s === 'PRESENT' ? c.counts.present : s === 'LATE' ? c.counts.late : s === 'ABSENT' ? c.counts.absent : c.counts.onLeave }}</p>
+      </div>
+    }
+  </div>
+}
+
+<div class="mt-6 grid gap-6 lg:grid-cols-3">
+  <section class="card p-4 sm:p-5 lg:col-span-2" [class.opacity-60]="loading()">
+    <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase tracking-wide text-slate-400 sm:gap-2">
+      @for (d of weekdays; track d) {
+        <div class="py-1">{{ d }}</div>
+      }
+    </div>
+    <div class="mt-1 grid grid-cols-7 gap-1 sm:gap-2">
+      @for (cell of cells(); track $index) {
+        @if (cell.date) {
+          <button
+            type="button"
+            class="flex aspect-square flex-col items-center justify-center rounded-lg text-sm transition sm:rounded-xl"
+            [class]="cell.record ? fills[cell.record.status] : cell.date > todayIso ? 'bg-white text-slate-300' : 'bg-slate-50 text-slate-500 hover:bg-slate-100'"
+            [class.ring-2]="cell.date === todayIso || selected()?.date === cell.date"
+            [class.ring-primary]="cell.date === todayIso || selected()?.date === cell.date"
+            [attr.aria-label]="(cell.date | date: 'd MMMM') + ': ' + (cell.record ? labels[cell.record.status] : 'not marked')"
+            (click)="selected.set(cell)"
+          >
+            <span class="font-semibold">{{ cell.day }}</span>
+            @if (cell.record) {
+              <span class="text-[10px] font-medium opacity-90">{{ codes[cell.record.status] }}</span>
+            }
+          </button>
+        } @else {
+          <div></div>
+        }
+      }
+    </div>
+    <div class="mt-4 flex flex-wrap gap-3 text-xs text-slate-500">
+      @for (s of statuses; track s) {
+        <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded" [class]="fills[s]"></span>{{ labels[s] }}</span>
+      }
+      <span class="inline-flex items-center gap-1.5"><span class="size-3 rounded bg-slate-100"></span>Not marked</span>
+    </div>
+  </section>
+
+  <section class="card p-5">
+    @if (selected(); as cell) {
+      <h2 class="text-base font-semibold text-slate-900">{{ cell.date | date: 'EEEE, d MMMM' }}</h2>
+      @if (cell.record; as r) {
+        <p class="mt-2"><span [class]="badges[r.status]">{{ labels[r.status] }}</span></p>
+        <dl class="mt-4 space-y-2 text-sm">
+          @if (r.checkIn) {
+            <div class="flex justify-between"><dt class="text-slate-500">Checked in</dt><dd class="font-medium">{{ r.checkIn | date: 'h:mm a' }}</dd></div>
+            <div class="flex justify-between"><dt class="text-slate-500">Checked out</dt><dd class="font-medium">{{ r.checkOut ? (r.checkOut | date: 'h:mm a') : '—' }}</dd></div>
+          }
+          @if (r.leaveTypeName) {
+            <div class="flex justify-between"><dt class="text-slate-500">Leave</dt><dd class="font-medium">{{ r.leaveTypeName }}{{ r.halfDayLeave ? ' (half day)' : '' }}</dd></div>
+          }
+          @if (r.markedByName) {
+            <div class="flex justify-between"><dt class="text-slate-500">Marked by</dt><dd class="font-medium">{{ r.markedByName }}</dd></div>
+          }
+          @if (r.remark) {
+            <div><dt class="text-slate-500">Remark</dt><dd class="mt-0.5 font-medium">{{ r.remark }}</dd></div>
+          }
+        </dl>
+      } @else {
+        <p class="mt-2 text-sm text-slate-500">Nothing recorded for this day.</p>
+      }
+    } @else {
+      <h2 class="text-base font-semibold text-slate-900">Details</h2>
+      <p class="mt-1 text-sm text-slate-500">Tap a day to see check-in times, remarks and who marked it.</p>
+      <ul class="mt-4 divide-y divide-slate-100 text-sm">
+        @for (r of details(); track r.id) {
+          <li class="flex items-start justify-between gap-3 py-2">
+            <div>
+              <p class="font-medium text-slate-800">{{ r.date | date: 'EEE d MMM' }}</p>
+              <p class="text-xs text-slate-500">
+                @if (r.checkIn) {
+                  {{ r.checkIn | date: 'h:mm a' }} – {{ r.checkOut ? (r.checkOut | date: 'h:mm a') : '…' }}
+                } @else {
+                  {{ r.remark ?? (r.markedByName ? 'Marked by ' + r.markedByName : '') }}
+                }
+              </p>
+            </div>
+            <span [class]="badges[r.status]">{{ labels[r.status] }}</span>
+          </li>
+        } @empty {
+          <li class="py-6 text-center text-slate-400">Nothing to show for this month.</li>
+        }
+      </ul>
+    }
+  </section>
+</div>

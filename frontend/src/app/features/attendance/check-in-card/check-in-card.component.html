@@ -1,0 +1,42 @@
+@if (today(); as t) {
+  @if (t.canCheckIn) {
+    <section class="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-center gap-4">
+        <span class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-accent text-primary-dark">
+          <svg class="size-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+        </span>
+        <div>
+          <p class="text-sm font-semibold text-slate-900">
+            Today · {{ t.date | date: 'EEE d MMM' }}
+            @if (t.record; as r) {
+              <span class="ml-1" [class]="badges[r.status]">{{ labels[r.status] }}</span>
+            }
+          </p>
+          <p class="mt-0.5 text-sm text-slate-500">
+            @if (t.record?.lockedByLeave) {
+              You are on approved leave today.
+            } @else if (t.record?.checkOut) {
+              In at {{ t.record!.checkIn | date: 'h:mm a' }}, out at {{ t.record!.checkOut | date: 'h:mm a' }}.
+            } @else if (t.record?.checkIn) {
+              Checked in at {{ t.record!.checkIn | date: 'h:mm a' }}. Remember to check out.
+            } @else if (t.record) {
+              Marked {{ labels[t.record.status].toLowerCase() }}{{ t.record.markedByName ? ' by ' + t.record.markedByName : '' }}. You can still check in.
+            } @else {
+              Not checked in yet. After {{ cutOff(t.lateAfter) }} counts as late.
+            }
+          </p>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        @if (!t.record?.lockedByLeave) {
+          @if (!t.record?.checkIn) {
+            <button type="button" class="btn-primary" [disabled]="busy()" (click)="checkIn()">{{ busy() ? 'Checking in…' : 'Check in' }}</button>
+          } @else if (!t.record?.checkOut) {
+            <button type="button" class="btn-secondary" [disabled]="busy()" (click)="checkOut()">{{ busy() ? 'Checking out…' : 'Check out' }}</button>
+          }
+        }
+        <a routerLink="/attendance" class="btn-secondary">My attendance</a>
+      </div>
+    </section>
+  }
+}

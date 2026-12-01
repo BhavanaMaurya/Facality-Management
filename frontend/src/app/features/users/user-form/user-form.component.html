@@ -1,0 +1,93 @@
+<app-modal
+  [title]="isEdit() ? 'Edit user' : 'Add user'"
+  [subtitle]="isEdit() ? undefined : 'Set a temporary password. The user must change it on first sign-in.'"
+  (closed)="closed.emit()"
+>
+  @if (errorMessage()) {
+    <div class="mb-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ errorMessage() }}</div>
+  }
+
+  <form class="space-y-4" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div>
+      <label class="form-label" for="fullName">Full name</label>
+      <input id="fullName" class="form-input" [class.is-invalid]="invalid('fullName')" formControlName="fullName" placeholder="e.g. Priya Sharma" />
+      @if (invalid('fullName')) {
+        <p class="form-error">{{ error('fullName', 'Full name is required.') }}</p>
+      }
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class="form-label" for="mobile">Mobile number</label>
+        <input id="mobile" type="tel" inputmode="numeric" maxlength="10" class="form-input" [class.is-invalid]="invalid('mobile')" formControlName="mobile" placeholder="Used to sign in" />
+        @if (invalid('mobile')) {
+          <p class="form-error">{{ error('mobile', 'Enter 10 digits starting with 6-9.') }}</p>
+        }
+      </div>
+      <div>
+        <label class="form-label" for="email">Email <span class="font-normal text-slate-400">(optional)</span></label>
+        <input id="email" type="email" class="form-input" [class.is-invalid]="invalid('email')" formControlName="email" placeholder="name@example.com" />
+        @if (invalid('email')) {
+          <p class="form-error">{{ error('email', 'Enter a valid email.') }}</p>
+        }
+      </div>
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class="form-label" for="roleId">Role</label>
+        <select id="roleId" class="form-input" [class.is-invalid]="invalid('roleId')" formControlName="roleId">
+          <option [ngValue]="null" disabled>Select role</option>
+          @for (role of roles(); track role.id) {
+            <option [ngValue]="role.id">{{ role.name }}</option>
+          }
+        </select>
+        @if (invalid('roleId')) {
+          <p class="form-error">{{ error('roleId', 'Select a role.') }}</p>
+        }
+      </div>
+      <div>
+        <label class="form-label" for="departmentId">
+          Department
+          @if (selectedRole()?.requiresDepartment === false) {
+            <span class="font-normal text-slate-400">(optional)</span>
+          }
+        </label>
+        <select id="departmentId" class="form-input" [class.is-invalid]="invalid('departmentId')" formControlName="departmentId">
+          <option [ngValue]="null" [disabled]="selectedRole()?.requiresDepartment !== false">
+            {{ selectedRole()?.requiresDepartment === false ? 'No department' : 'Select department' }}
+          </option>
+          @for (department of selectableDepartments(); track department.id) {
+            <option [ngValue]="department.id">{{ department.name }} ({{ department.code }})</option>
+          }
+        </select>
+        @if (invalid('departmentId')) {
+          <p class="form-error">{{ error('departmentId', 'Select a department.') }}</p>
+        }
+      </div>
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div>
+        <label class="form-label" for="joiningDate">Joining date</label>
+        <input id="joiningDate" type="date" class="form-input" [class.is-invalid]="invalid('joiningDate')" formControlName="joiningDate" />
+        @if (invalid('joiningDate')) {
+          <p class="form-error">{{ error('joiningDate', 'Joining date is required.') }}</p>
+        } @else {
+          <p class="mt-1.5 text-xs text-slate-500">Leave is credited every month from this month.</p>
+        }
+      </div>
+    </div>
+
+    @if (!isEdit()) {
+      <app-password-field [control]="form.controls.password" [serverError]="serverErrors()['password']" />
+    }
+
+    <div class="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
+      <button type="button" class="btn-secondary" (click)="closed.emit()">Cancel</button>
+      <button type="submit" class="btn-primary" [disabled]="submitting()">
+        {{ submitting() ? 'Saving…' : isEdit() ? 'Save changes' : 'Add user' }}
+      </button>
+    </div>
+  </form>
+</app-modal>
